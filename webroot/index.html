@@ -1,0 +1,1623 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>K50U 终极深度优化中心 v3.4.6</title>
+<style>
+  :root {
+    --bg: #000000;
+    --bg-mesh-1: rgba(10, 132, 255, 0.17);
+    --bg-mesh-2: rgba(48, 209, 88, 0.11);
+    --card: rgba(28, 28, 30, 0.78);
+    --card-solid: #1c1c1e;
+    --card-border: rgba(255, 255, 255, 0.09);
+    --sep: rgba(255, 255, 255, 0.08);
+    --text: #ffffff;
+    --text-2: rgba(235, 235, 245, 0.62);
+    --text-3: rgba(235, 235, 245, 0.36);
+    --seg-bg: rgba(118, 118, 128, 0.24);
+    --seg-active: #636366;
+    --seg-text-active: #ffffff;
+    --blue: #0a84ff;
+    --green: #30d158;
+    --orange: #ff9f0a;
+    --red: #ff453a;
+    --purple: #bf5af2;
+    --teal: #64d2ff;
+    --switch-off: rgba(120, 120, 128, 0.36);
+    --island-bg: #0c0c0e;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  [data-theme="light"] {
+    --bg: #f2f2f7;
+    --bg-mesh-1: rgba(0, 122, 255, 0.10);
+    --bg-mesh-2: rgba(52, 199, 89, 0.08);
+    --card: rgba(255, 255, 255, 0.86);
+    --card-solid: #ffffff;
+    --card-border: rgba(0, 0, 0, 0.06);
+    --sep: rgba(60, 60, 67, 0.12);
+    --text: #000000;
+    --text-2: rgba(60, 60, 67, 0.64);
+    --text-3: rgba(60, 60, 67, 0.36);
+    --seg-bg: rgba(118, 118, 128, 0.12);
+    --seg-active: #ffffff;
+    --seg-text-active: #000000;
+    --blue: #007aff;
+    --green: #34c759;
+    --orange: #ff9500;
+    --red: #ff3b30;
+    --purple: #af52de;
+    --teal: #32ade6;
+    --switch-off: rgba(120, 120, 128, 0.22);
+    --island-bg: #1c1c1e;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.07);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  body {
+    margin: 0;
+    padding: env(safe-area-inset-top, 16px) 16px calc(env(safe-area-inset-bottom, 20px) + 28px);
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(circle at 12% 6%, var(--bg-mesh-1), transparent 42%),
+      radial-gradient(circle at 88% 18%, var(--bg-mesh-2), transparent 40%);
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "MiSans", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.28s ease, color 0.28s ease;
+  }
+  .container { max-width: 520px; margin: 0 auto; }
+  .island-toast {
+    position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%;
+    transform: translateX(-50%) translateY(-90px) scale(0.86);
+    background: var(--island-bg); color: #fff; padding: 10px 18px; border-radius: 999px;
+    font-size: 13.5px; font-weight: 500; display: flex; align-items: center; gap: 8px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(255, 255, 255, 0.14);
+    z-index: 999; opacity: 0; pointer-events: none;
+    transition: transform 0.38s cubic-bezier(0.22, 1.28, 0.36, 1), opacity 0.25s ease;
+    max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .island-toast.show { transform: translateX(-50%) translateY(0) scale(1); opacity: 1; }
+  .island-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; padding: 12px 4px 16px; }
+  .title-wrap h1 { margin: 0; font-size: 25px; font-weight: 700; letter-spacing: -0.5px; display: flex; align-items: center; gap: 8px; }
+  .ver-badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(10, 132, 255, 0.2); color: var(--blue); }
+  .apple-svg { width: 21px; height: 21px; fill: currentColor; transform: translateY(-2px); }
+  .subtitle { margin-top: 4px; font-size: 12px; color: var(--text-2); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .status-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(48, 209, 88, 0.16); color: var(--green); }
+  .status-pill.demo { background: rgba(255, 159, 10, 0.18); color: var(--orange); }
+  .status-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .header-actions { display: flex; gap: 8px; }
+  .icon-btn { width: 36px; height: 36px; border-radius: 50%; border: 0.5px solid var(--card-border); background: var(--card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); color: var(--text); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; }
+  .icon-btn:active { transform: scale(0.9); }
+
+  .warn-banner {
+    display: none; background: rgba(255, 159, 10, 0.16); border: 0.5px solid rgba(255, 159, 10, 0.45);
+    border-radius: 18px; padding: 12px 14px; margin-bottom: 14px;
+    align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .warn-banner.show { display: flex; }
+  .warn-text { font-size: 12.5px; line-height: 1.4; color: var(--text); }
+  .warn-text strong { color: var(--orange); }
+
+  .card { background: var(--card); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border: 0.5px solid var(--card-border); border-radius: 22px; box-shadow: var(--shadow); overflow: hidden; margin-bottom: 16px; }
+  .hero-grid { display: grid; grid-template-columns: 120px 1fr; gap: 14px; padding: 18px; align-items: center; }
+  .ring-wrap { position: relative; width: 112px; height: 112px; display: flex; align-items: center; justify-content: center; }
+  .ring-svg { width: 112px; height: 112px; transform: rotate(-90deg); }
+  .ring-bg { fill: none; stroke: var(--seg-bg); stroke-width: 9; }
+  .ring-fg { fill: none; stroke: var(--green); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 295.3; stroke-dashoffset: 60; transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease; }
+  .ring-center { position: absolute; text-align: center; }
+  .ring-pct { font-size: 24px; font-weight: 700; letter-spacing: -0.6px; line-height: 1.05; }
+  .ring-sub { font-size: 11px; color: var(--text-2); margin-top: 2px; }
+  .telemetry-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mini-stat { background: rgba(120, 120, 128, 0.12); border-radius: 14px; padding: 10px 12px; }
+  .mini-label { font-size: 11px; color: var(--text-2); margin-bottom: 3px; }
+  .mini-val { font-size: 13.5px; font-weight: 600; letter-spacing: -0.2px; }
+  .device-footer { border-top: 0.5px solid var(--sep); padding: 10px 18px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); }
+  .badge-apple { color: var(--blue); font-weight: 600; white-space: nowrap; }
+  .section-title { font-size: 12.5px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.4px; margin: 18px 0 8px 14px; }
+  .row { padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; position: relative; }
+  .row + .row::before { content: ""; position: absolute; top: 0; left: 58px; right: 0; height: 0.5px; background: var(--sep); }
+  .row-col { padding: 14px 16px; position: relative; }
+  .row-col + .row::before, .row + .row-col::before, .row-col + .row-col::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 0.5px; background: var(--sep); }
+  .row-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .app-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; color: #fff; flex-shrink: 0; }
+  .ic-green { background: linear-gradient(145deg, #34d366, #24b04e); }
+  .ic-orange { background: linear-gradient(145deg, #ffb340, #ff8800); }
+  .ic-blue { background: linear-gradient(145deg, #3898ff, #0070f3); }
+  .ic-purple { background: linear-gradient(145deg, #cf75ff, #9d3de0); }
+  .ic-pink { background: linear-gradient(145deg, #ff5e7e, #ff2d55); }
+  .ic-teal { background: linear-gradient(145deg, #5ac8fa, #0099dd); }
+  .ic-indigo { background: linear-gradient(145deg, #7d7aff, #5856d6); }
+  .ic-red { background: linear-gradient(145deg, #ff6961, #ff3b30); }
+  .ic-dark { background: linear-gradient(145deg, #3a3a3c, #1c1c1e); border: 0.5px solid rgba(255,255,255,0.2); }
+  .ic-gray { background: linear-gradient(145deg, #8e8e93, #636366); }
+  .row-text { min-width: 0; }
+  .row-title { font-size: 15.5px; font-weight: 500; line-height: 1.25; }
+  .row-desc { font-size: 12px; color: var(--text-2); margin-top: 2px; line-height: 1.3; }
+  .ios-switch { position: relative; width: 51px; height: 31px; flex-shrink: 0; }
+  .ios-switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; inset: 0; background-color: var(--switch-off); border-radius: 31px; cursor: pointer; transition: background-color 0.25s ease; }
+  .slider::before { content: ""; position: absolute; height: 27px; width: 27px; left: 2px; top: 2px; background-color: #ffffff; border-radius: 50%; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28); transition: transform 0.28s cubic-bezier(0.22, 1.28, 0.36, 1); }
+  .ios-switch input:checked + .slider { background-color: var(--green); }
+  .ios-switch input:checked + .slider::before { transform: translateX(20px); }
+  .segmented { margin-top: 11px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--seg-bg); padding: 3px; border-radius: 11px; gap: 2px; }
+  .seg-btn { border: none; background: transparent; color: var(--text); font-size: 12px; font-weight: 500; padding: 7px 2px; border-radius: 8.5px; cursor: pointer; }
+  .seg-btn:active { transform: scale(0.96); }
+  .seg-btn.active { background: var(--seg-active); color: var(--seg-text-active); font-weight: 600; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); }
+  .pill-btn { border: none; background: rgba(10, 132, 255, 0.18); color: var(--blue); padding: 7px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+  .pill-btn.active { background: var(--orange); color: #fff; }
+  .pill-btn:active { transform: scale(0.94); }
+  .audition-bar { margin-top: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .sound-chip { background: rgba(120, 120, 128, 0.14); border: 0.5px solid var(--card-border); color: var(--text); border-radius: 12px; padding: 8px 4px; font-size: 12px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; }
+  .sound-chip:active { transform: scale(0.93); background: rgba(10, 132, 255, 0.25); }
+  .cc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+  .cc-tile { background: var(--card); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); border: 0.5px solid var(--card-border); border-radius: 20px; padding: 15px; box-shadow: var(--shadow); cursor: pointer; display: flex; flex-direction: column; gap: 8px; text-align: left; color: var(--text); }
+  .cc-tile:active { transform: scale(0.95); }
+  .cc-tile-head { display: flex; align-items: center; justify-content: space-between; }
+  .cc-tile-title { font-size: 15px; font-weight: 600; }
+  .cc-tile-sub { font-size: 11.5px; color: var(--text-2); line-height: 1.3; }
+  .cc-tile.danger .cc-tile-title { color: var(--red); }
+  .sheet-mask { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 900; opacity: 0; pointer-events: none; transition: opacity 0.25s ease; display: flex; align-items: flex-end; justify-content: center; padding: 14px; }
+  .sheet-mask.open { opacity: 1; pointer-events: auto; }
+  .sheet { width: 100%; max-width: 480px; background: var(--card-solid); border: 0.5px solid var(--card-border); border-radius: 26px; padding: 20px; transform: translateY(40px); transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
+  .sheet-mask.open .sheet { transform: translateY(0); }
+  .sheet-title { font-size: 18px; font-weight: 700; margin: 0 0 10px; }
+  .sheet-log { background: rgba(120, 120, 128, 0.14); border-radius: 14px; padding: 12px 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.5; color: var(--text); white-space: pre-wrap; word-break: break-word; max-height: 300px; overflow-y: auto; margin-bottom: 16px; }
+  .sheet-btns { display: flex; gap: 10px; }
+  .btn-ios { flex: 1; border: none; border-radius: 14px; padding: 13px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .btn-ios:active { transform: scale(0.97); }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-secondary { background: var(--seg-bg); color: var(--text); }
+  .footer-note { text-align: center; font-size: 11.5px; color: var(--text-3); margin-top: 8px; line-height: 1.5; }
+
+  .health-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(48, 209, 88, 0.16); color: var(--green); }
+  .health-pill.warn { background: rgba(255, 159, 10, 0.2); color: var(--orange); }
+  .health-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .profile-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .prof-btn { border: 0.5px solid var(--card-border); background: var(--card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); color: var(--text); border-radius: 16px; padding: 10px 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; box-shadow: var(--shadow); }
+  .prof-btn small { font-size: 10.5px; font-weight: 400; color: var(--text-2); }
+  .prof-btn:active { transform: scale(0.95); }
+  .picker-search { width: 100%; border: 0.5px solid var(--card-border); background: rgba(120,120,128,0.16); color: var(--text); border-radius: 12px; padding: 9px 12px; font-size: 13.5px; margin-bottom: 10px; outline: none; }
+  .picker-list { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .picker-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 11px; background: rgba(120,120,128,0.12); font-size: 12.5px; cursor: pointer; }
+  .picker-item input { width: 18px; height: 18px; accent-color: var(--blue); flex-shrink: 0; }
+  .picker-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .picker-pkg { font-size: 10.5px; color: var(--text-2); }
+  details.geek-drawer { border-top: 0.5px solid var(--sep); }
+  details.geek-drawer > summary {
+    list-style: none; padding: 13px 16px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 13.5px; font-weight: 600; color: var(--text-2); cursor: pointer;
+  }
+  details.geek-drawer > summary::-webkit-details-marker { display: none; }
+  details.geek-drawer > summary::after { content: "▾"; font-size: 13px; transition: transform 0.2s ease; }
+  details.geek-drawer[open] > summary::after { transform: rotate(180deg); }
+  .proto-chip { display: inline-block; margin-left: 5px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; background: rgba(10, 132, 255, 0.18); color: var(--blue); vertical-align: middle; }
+</style>
+</head>
+<body>
+
+<div id="toast" class="island-toast">
+  <span id="toastDot" class="island-dot"></span>
+  <span id="toastText">已应用设置</span>
+</div>
+
+<div class="container">
+  <div class="header">
+    <div class="title-wrap">
+      <h1>
+        <svg class="apple-svg" viewBox="0 0 814 1000" aria-hidden="true">
+          <path d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76.5 0-103.7 40.8-165.9 40.8s-105.6-57-155.5-127C46.7 790.7 0 663 0 541.8c0-194.4 126.4-297.5 250.8-297.5 66.1 0 121.2 43.4 162.7 43.4 39.5 0 101.1-46 176.3-46 28.5 0 130.9 2.6 198.3 99.2zm-234-181.5c31.1-36.9 53.1-88.1 53.1-139.3 0-7.1-.6-14.3-1.9-20.1-50.6 1.9-110.8 33.7-147.1 75.8-28.5 32.4-55.1 83.6-55.1 135.5 0 7.8 1.3 15.6 1.9 18.1 3.2.6 8.4 1.3 13.6 1.3 45.4 0 102.5-30.4 135.5-71.3z"/>
+        </svg>
+        K50U 一体中心 <span class="ver-badge">v3.4.6</span>
+      </h1>
+      <div class="subtitle">
+        <span id="connPill" class="status-pill"><span class="dot"></span><span id="connText">正在连接 KSU...</span></span>
+        <span id="healthPill" class="health-pill" title="开机资产与SELinux自检"><span class="dot"></span><span id="healthText">自检中</span></span>
+        <span id="osLabel">正在读取系统信息...</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" onclick="refreshStatus(true)" title="刷新状态">↻</button>
+      <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="切换深浅外观">☀︎</button>
+    </div>
+  </div>
+
+  <div id="conflictBanner" class="warn-banner">
+    <div class="warn-text">
+      <strong>检测到旧开机动画冲突：</strong><span id="conflictNames"></span><br/>
+      v3.4.6 已整合开机动画、zz_bootfix 与 zz_doze_unwl，建议一键停用重复旧模块。
+    </div>
+    <button class="pill-btn active" onclick="disableLegacyBoot()">一键停用</button>
+  </div>
+
+  <!-- v3.3 One-Tap Scene Profiles -->
+  <div class="profile-bar">
+    <button class="prof-btn" onclick="applyProfile('daily')">🌿 日常均衡<small>80%+38℃旁路</small></button>
+    <button class="prof-btn" onclick="applyProfile('powersave')">🔋 极致省电<small>60Hz+清运存</small></button>
+    <button class="prof-btn" onclick="applyProfile('gaming')">🎮 游戏直供<small>120Hz+双旁路</small></button>
+  </div>
+
+  <!-- Hero Telemetry -->
+  <div class="card">
+    <div class="hero-grid">
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 114 114">
+          <circle class="ring-bg" cx="57" cy="57" r="47" />
+          <circle id="batRing" class="ring-fg" cx="57" cy="57" r="47" />
+        </svg>
+        <div class="ring-center">
+          <div id="batPct" class="ring-pct">--%</div>
+          <div id="batState" class="ring-sub">读取中</div>
+        </div>
+      </div>
+      <div class="telemetry-stats">
+        <div class="mini-stat">
+          <div class="mini-label">电池温度</div>
+          <div id="batTemp" class="mini-val">-- °C</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-label">实时功率</div>
+          <div id="batPower" class="mini-val">-- W</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-label">可用运存</div>
+          <div id="memStat" class="mini-val">-- GB</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-label">循环 / 估算参考</div>
+          <div id="batHealth" class="mini-val">--</div>
+        </div>
+      </div>
+    </div>
+    <div class="device-footer">
+      <span id="deviceModel">Redmi K50 Ultra</span>
+      <span id="modCountBadge" class="badge-apple">KSU 一体化就绪</span>
+    </div>
+  </div>
+
+  <!-- Section 1: Rebuilt Charging Control Engine -->
+  <div class="section-title" id="batSectionTitle">电池健康与物理插线控充引擎</div>
+  <div class="card">
+    <div class="row-col">
+      <div class="row-left">
+        <div class="app-icon ic-green">⚡</div>
+        <div class="row-text">
+          <div class="row-title">优化电池充电上限</div>
+          <div class="row-desc" id="chargeDesc">读取硬件控充节点中...</div>
+        </div>
+      </div>
+      <div class="segmented" id="segCharge">
+        <button class="seg-btn active" data-val="0" onclick="setChargeLimit(0)">关闭</button>
+        <button class="seg-btn" data-val="70" onclick="setChargeLimit(70)">70%</button>
+        <button class="seg-btn" data-val="80" onclick="setChargeLimit(80)">80%</button>
+        <button class="seg-btn" data-val="85" onclick="setChargeLimit(85)">85%</button>
+        <button class="seg-btn" data-val="90" onclick="setChargeLimit(90)">90%</button>
+      </div>
+    </div>
+
+    <div class="row-col" id="backendRow" style="display:none;">
+      <div class="row-left">
+        <div class="app-icon ic-teal">🔧</div>
+        <div class="row-text">
+          <div class="row-title">控充硬件后端切换</div>
+          <div class="row-desc" id="backendDesc">支持在硬件旁路与输入断充间切换</div>
+        </div>
+      </div>
+      <div class="segmented" id="segBackend">
+        <button class="seg-btn active" data-val="auto" onclick="setChargeBackend('auto')">自动</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-indigo">🎮</div>
+        <div class="row-text">
+          <div class="row-title">立即停充 / 旁路直供</div>
+          <div class="row-desc">实时断充防发热；物理插线判定，绝不误反弹</div>
+        </div>
+      </div>
+      <label class="ios-switch">
+        <input type="checkbox" id="swBypass" onchange="setBypass(this.checked)" />
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-blue">🔋</div>
+        <div class="row-text">
+          <div class="row-title">出门临时充满（至物理拔线）</div>
+          <div class="row-desc">临时放行充到 100%，拔线后自动恢复上限保护</div>
+        </div>
+      </div>
+      <button id="btnOverride" class="pill-btn" onclick="toggleOverride()">临时充满</button>
+    </div>
+
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-orange">🌡</div>
+        <div class="row-text">
+          <div class="row-title">高温智能停充保护</div>
+          <div class="row-desc">电池 ≥ 42℃ 自动暂停充电，降至 39℃ 自动恢复</div>
+        </div>
+      </div>
+      <label class="ios-switch">
+        <input type="checkbox" id="swThermal" onchange="setThermalGuard(this.checked)" />
+        <span class="slider"></span>
+      </label>
+    </div>
+
+
+    <div class="row-col">
+      <div class="row-left">
+        <div class="app-icon ic-orange">🔥</div>
+        <div class="row-text">
+          <div class="row-title">高温自动旁路直供</div>
+          <div class="row-desc">插线达到阈值自动切旁路供电，降温 2℃ 自动恢复</div>
+        </div>
+      </div>
+      <div class="segmented" id="segThermalBypass">
+        <button class="seg-btn active" data-val="0" onclick="setThermalBypass(0)">关闭</button>
+        <button class="seg-btn" data-val="36" onclick="setThermalBypass(36)">36℃</button>
+        <button class="seg-btn" data-val="38" onclick="setThermalBypass(38)">38℃</button>
+        <button class="seg-btn" data-val="40" onclick="setThermalBypass(40)">40℃</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-purple">🕹</div>
+        <div class="row-text">
+          <div class="row-title">前台游戏自动旁路</div>
+          <div class="row-desc" id="gameBypassDesc">仅插线亮屏检测前台游戏，熄屏零唤醒</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button class="pill-btn" onclick="openAppPicker('game')">名单</button>
+        <label class="ios-switch">
+          <input type="checkbox" id="swGameBypass" onchange="setGameBypass(this.checked)" />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="row-col" id="slowChargeRow" style="display:none;">
+      <div class="row-left">
+        <div class="app-icon ic-teal">🌙</div>
+        <div class="row-text">
+          <div class="row-title">夜间护电池限流慢充</div>
+          <div class="row-desc">内核支持电流写入；全程微温慢充保护电芯</div>
+        </div>
+      </div>
+      <div class="segmented" id="segSlowCharge">
+        <button class="seg-btn active" data-val="0" onclick="setSlowCharge(0)">原厂快充</button>
+        <button class="seg-btn" data-val="1000" onclick="setSlowCharge(1000)">1.0A</button>
+        <button class="seg-btn" data-val="1500" onclick="setSlowCharge(1500)">1.5A</button>
+        <button class="seg-btn" data-val="2000" onclick="setSlowCharge(2000)">2.0A</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-blue">🔔</div>
+        <div class="row-text">
+          <div class="row-title">旁路介入静默状态通知</div>
+          <div class="row-desc">高温/游戏旁路或上限停充触发时发静默提示</div>
+        </div>
+      </div>
+      <label class="ios-switch">
+        <input type="checkbox" id="swBypassNotify" onchange="setBypassNotify(this.checked)" />
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-green">🛟</div>
+        <div class="row-text">
+          <div class="row-title">低电量自动护航（≤20%）</div>
+          <div class="row-desc">未插线 ≤20% 暂切 60Hz，插线或 ≥25% 自动还原</div>
+        </div>
+      </div>
+      <label class="ios-switch">
+        <input type="checkbox" id="swLowBat" onchange="setLowBatGuard(this.checked)" />
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="row-col">
+      <div class="row-left">
+        <div class="app-icon ic-gray">🔘</div>
+        <div class="row-text">
+          <div class="row-title">KSU 卡片快捷按钮 (action) 防误触</div>
+          <div class="row-desc">默认锁定防误触关闭充电上限，可改绑清运存</div>
+        </div>
+      </div>
+      <div class="segmented" id="segActionMode">
+        <button class="seg-btn active" data-val="lock" onclick="setActionMode('lock')">锁定防误触</button>
+        <button class="seg-btn" data-val="ram_boost" onclick="setActionMode('ram_boost')">一键清运存</button>
+        <button class="seg-btn" data-val="toggle_override" onclick="setActionMode('toggle_override')">临时充满</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-gray">🧪</div>
+        <div class="row-text">
+          <div class="row-title">控充 3 秒实测 & 节点探针</div>
+          <div class="row-desc">插线时验证停充电流与所有 qcom-battery 节点</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="pill-btn" onclick="runAction('probe_charge', '充电节点探针')">探针</button>
+        <button class="pill-btn active" onclick="runAction('test_charge', '控充 3 秒无损实测')">实测</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 1.5: 0 ZRAM Memory + Absorbed zz_bootfix / zz_doze_unwl -->
+  <div class="section-title">0 ZRAM 纯物理运存 & 已吸收自愈模块</div>
+  <div class="card">
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-green">🧠</div>
+        <div class="row-text">
+          <div class="row-title">0 ZRAM 物理运存整理 & 大户排行</div>
+          <div class="row-desc" id="ramDesc">只做物理碎片整理与缓存回收，绝不开启虚拟内存</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="pill-btn" onclick="runAction('ram_top', '物理内存大户 Top 12')">大户</button>
+        <button class="pill-btn active" onclick="runAction('ram_boost', '0 ZRAM 物理运存整理')">整理</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-indigo">🩹</div>
+        <div class="row-text">
+          <div class="row-title">开机自愈任务（吸收 zz_bootfix + zz_doze_unwl）</div>
+          <div class="row-desc" id="bootfixDesc">开机重放迁移任务（含 swapoff 补刀）+ 静态 google.xml</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button class="pill-btn" onclick="runAction('view_bootfix', '开机自愈与 google.xml 状态')">查看</button>
+        <button class="pill-btn active" onclick="runAction('run_bootfix', '立即执行开机自愈任务')">执行</button>
+        <label class="ios-switch">
+          <input type="checkbox" id="swBootfix" checked onchange="setBootfixEnable(this.checked)" />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 2: NEW Deep Power, Privacy & AdBlock Optimization -->
+  <div class="section-title">深层省电与系统净化（全部可一键还原）</div>
+  <div class="card">
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-red">🛡</div>
+        <div class="row-text">
+          <div class="row-title">关闭小米广告遥测与后台扫描</div>
+          <div class="row-desc">停用 analytics/MSA 广告组件与 Wi-Fi/BLE 常驻扫描</div>
+        </div>
+      </div>
+      <label class="ios-switch">
+        <input type="checkbox" id="swTelemetry" onchange="setTelemetryKill(this.checked)" />
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-green">🌙</div>
+        <div class="row-text">
+          <div class="row-title">GMS Doze 谷歌服务省电</div>
+          <div class="row-desc" id="gmsDesc">移出电量白名单，息屏后允许谷歌服务深度休眠</div>
+        </div>
+      </div>
+      <label class="ios-switch">
+        <input type="checkbox" id="swGmsDoze" onchange="setGmsDoze(this.checked)" />
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-blue">🚫</div>
+        <div class="row-text">
+          <div class="row-title">Systemless 轻量去广告 Hosts</div>
+          <div class="row-desc" id="hostsDesc">内置精选广告 SDK 拦截规则，免 VPN 零常驻（重启生效）</div>
+        </div>
+      </div>
+      <label class="ios-switch">
+        <input type="checkbox" id="swHosts" onchange="setAdblockHosts(this.checked)" />
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-orange">🕵️</div>
+        <div class="row-text">
+          <div class="row-title">熄屏唤醒源 & 全量诊断导出</div>
+          <div class="row-desc">抓半夜偷电锁，或一键导出非空日志到 /storage/emulated/0/Download</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="pill-btn" onclick="runAction('wakelocks', '熄屏唤醒源排行')">唤醒源</button>
+        <button class="pill-btn active" onclick="runAction('export_log', '导出全量诊断日志')">导日志</button>
+      </div>
+    </div>
+
+    <details class="geek-drawer" id="geekPowerDrawer">
+      <summary><span id="geekPowerSummary">极客省电进阶（Doze / 日志静默 / 工作队列）</span></summary>
+      <div class="row-col">
+        <div class="row-left">
+          <div class="app-icon ic-indigo">💤</div>
+          <div class="row-text">
+            <div class="row-title">系统 Doze 深度休眠档位</div>
+            <div class="row-desc" id="dozeDesc">默认随系统；检测到 Frosty 启用时自动避让</div>
+          </div>
+        </div>
+        <div class="segmented" id="segDoze">
+          <button class="seg-btn active" data-val="keep" onclick="setDozeMode('keep')">随系统</button>
+          <button class="seg-btn" data-val="light" onclick="setDozeMode('light')">轻度</button>
+          <button class="seg-btn" data-val="deep" onclick="setDozeMode('deep')">深度</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="row-left">
+          <div class="app-icon ic-gray">🔇</div>
+          <div class="row-text">
+            <div class="row-title">后台持久化日志静默 (logd)</div>
+            <div class="row-desc">关闭持久 logd 写入降微弱唤醒（Frosty 活跃时避让）</div>
+          </div>
+        </div>
+        <label class="ios-switch">
+          <input type="checkbox" id="swLogd" onchange="setLogd(this.checked)" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="row">
+        <div class="row-left">
+          <div class="app-icon ic-teal">⚙️</div>
+          <div class="row-text">
+            <div class="row-title">内核工作队列节能 (workqueue)</div>
+            <div class="row-desc">开启内核 power_efficient 调度（Frosty 活跃时避让）</div>
+          </div>
+        </div>
+        <label class="ios-switch">
+          <input type="checkbox" id="swWqEff" onchange="setWqEff(this.checked)" />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </details>
+  </div>
+
+  <!-- Section 3: Unified Apple Experience -->
+  <div class="section-title">果味全家桶一体管理（开机动画 + 18 组音效 + Emoji）</div>
+  <div class="card">
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-dark"></div>
+        <div class="row-text">
+          <div class="row-title">白苹果 + 进度条开机动画</div>
+          <div class="row-desc" id="bootDesc">已整合 1220×2712 @ 60fps 270 帧（单份存储，重启生效）</div>
+        </div>
+      </div>
+      <label class="ios-switch">
+        <input type="checkbox" id="swBoot" checked onchange="setBootAnim(this.checked)" />
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="row-col">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <div class="row-left">
+          <div class="app-icon ic-pink">♪</div>
+          <div class="row-text">
+            <div class="row-title">18 组 iOS 拟真系统音效包</div>
+            <div class="row-desc" id="soundDesc">含截屏、Apple Pay 刷卡、录像、充电、锁屏与键盘</div>
+          </div>
+        </div>
+        <label class="ios-switch">
+          <input type="checkbox" id="swSound" checked onchange="setIosSound(this.checked)" />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="audition-bar">
+        <button class="sound-chip" onclick="previewSound('lock')">🔒 锁屏</button>
+        <button class="sound-chip" onclick="previewSound('charge')">🔌 充电</button>
+        <button class="sound-chip" onclick="previewSound('nfc')">💳 刷卡</button>
+        <button class="sound-chip" onclick="previewSound('tock')">⌨️ 键盘</button>
+        <button class="sound-chip" onclick="previewSound('camera')">📸 截屏</button>
+        <button class="sound-chip" onclick="previewSound('video')">🎥 录像</button>
+      </div>
+    </div>
+
+
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-orange">🔊</div>
+        <div class="row-text">
+          <div class="row-title">修复小米充电音效不响</div>
+          <div class="row-desc">强制打开系统充电音开关 + 补全 3 组小米充电音别名</div>
+        </div>
+      </div>
+      <button class="pill-btn active" onclick="runAction('fix_charge_sound', '修复充电音效')">一键修复</button>
+    </div>
+
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-purple">😀</div>
+        <div class="row-text">
+          <div class="row-title">外挂真实 iOS Emoji 槽位</div>
+          <div class="row-desc" id="emojiDesc">把 NotoColorEmoji.ttf 放入 custom_emoji 后一键挂载</div>
+        </div>
+      </div>
+      <label class="ios-switch">
+        <input type="checkbox" id="swEmoji" onchange="setCustomEmoji(this.checked)" />
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-teal">📂</div>
+        <div class="row-text">
+          <div class="row-title">同步外挂真实 iOS 音源</div>
+          <div class="row-desc" id="customSoundDesc">放入 custom_sounds/*.ogg 可覆盖任意音效</div>
+        </div>
+      </div>
+      <button class="pill-btn" onclick="runAction('sync_custom_sounds', '同步外挂音源')">同步</button>
+    </div>
+  </div>
+
+  <!-- Section 4: Kernel Network & Storage -->
+  <div class="section-title">内核网络与存储调优（零侵入默认）</div>
+  <div class="card">
+    <div class="row-col">
+      <div class="row-left">
+        <div class="app-icon ic-blue">🌐</div>
+        <div class="row-text">
+          <div class="row-title">TCP 拥塞控制算法</div>
+          <div class="row-desc" id="tcpDesc">动态读取当前内核支持的拥塞控制算法</div>
+        </div>
+      </div>
+      <div class="segmented" id="segTcp">
+        <button class="seg-btn active" data-val="keep" onclick="setTcpCc('keep')">随系统</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-green">📶</div>
+        <div class="row-text">
+          <div class="row-title">低延迟 TCP 缓冲调优</div>
+          <div class="row-desc">开启 FastOpen / ECN / 关闭空闲慢启动，降低弱网抖动</div>
+        </div>
+      </div>
+      <label class="ios-switch">
+        <input type="checkbox" id="swTcpTune" onchange="setTcpTune(this.checked)" />
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="row-col">
+      <div class="row-left">
+        <div class="app-icon ic-indigo">💾</div>
+        <div class="row-text">
+          <div class="row-title">UFS 闪存 I/O 调度器</div>
+          <div class="row-desc" id="ioDesc">动态读取本机 UFS 调度器（原厂 cpq 默认很优秀）</div>
+        </div>
+      </div>
+      <div class="segmented" id="segIo">
+        <button class="seg-btn active" data-val="keep" onclick="setIoSched('keep')">随系统</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-teal">📡</div>
+        <div class="row-text">
+          <div class="row-title">Wi-Fi 防断流休眠 & 刷新 DNS</div>
+          <div class="row-desc">关闭激进省电防断流；切代理/改 Hosts 后一键清 DNS</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button class="pill-btn" onclick="runAction('wifi_refresh', '刷新网络与 DNS 缓存')">清DNS</button>
+        <label class="ios-switch">
+          <input type="checkbox" id="swWifiNosleep" onchange="setWifiNosleep(this.checked)" />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="row-col">
+      <div class="row-left">
+        <div class="app-icon ic-purple">🧭</div>
+        <div class="row-text">
+          <div class="row-title">加密私人 DNS (DoT)</div>
+          <div class="row-desc">默认随系统，可选阿里 / 腾讯 / Google DoT</div>
+        </div>
+      </div>
+      <div class="segmented" id="segDns">
+        <button class="seg-btn active" data-val="keep" onclick="setDns('keep')">随系统</button>
+        <button class="seg-btn" data-val="off" onclick="setDns('off')">关闭</button>
+        <button class="seg-btn" data-val="alidns" onclick="setDns('alidns')">阿里</button>
+        <button class="seg-btn" data-val="dnspod" onclick="setDns('dnspod')">腾讯</button>
+        <button class="seg-btn" data-val="google" onclick="setDns('google')">Google</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 5: Display & Feel -->
+  <div class="section-title">显示手感（默认随系统，零侵入接管）</div>
+  <div class="card">
+    <div class="row-col">
+      <div class="row-left">
+        <div class="app-icon ic-blue">✦</div>
+        <div class="row-text">
+          <div class="row-title">ProMotion 刷新率策略</div>
+          <div class="row-desc">选「随系统」完全交由系统或第三方模块管理</div>
+        </div>
+      </div>
+      <div class="segmented" id="segRefresh">
+        <button class="seg-btn active" data-val="keep" onclick="setRefresh('keep')">随系统</button>
+        <button class="seg-btn" data-val="auto" onclick="setRefresh('auto')">动态</button>
+        <button class="seg-btn" data-val="120" onclick="setRefresh('120')">全局 120</button>
+        <button class="seg-btn" data-val="60" onclick="setRefresh('60')">60Hz</button>
+      </div>
+    </div>
+
+    <div class="row-col">
+      <div class="row-left">
+        <div class="app-icon ic-purple">◎</div>
+        <div class="row-text">
+          <div class="row-title">过渡动画阻尼手感</div>
+          <div class="row-desc">实时调节全局窗口与手势动画倍率</div>
+        </div>
+      </div>
+      <div class="segmented" id="segAnim">
+        <button class="seg-btn active" data-val="keep" onclick="setAnim('keep')">随系统</button>
+        <button class="seg-btn" data-val="1.0" onclick="setAnim('1.0')">1.0x</button>
+        <button class="seg-btn" data-val="0.75" onclick="setAnim('0.75')">0.75x</button>
+        <button class="seg-btn" data-val="0.5" onclick="setAnim('0.5')">0.5x</button>
+      </div>
+    </div>
+
+
+    <div class="row-col">
+      <div class="row-left">
+        <div class="app-icon ic-pink">📳</div>
+        <div class="row-text">
+          <div class="row-title">线性马达触感与全局震动开关</div>
+          <div class="row-desc">选「全关震动」屏蔽来电/通知/闹钟/打字/触控/游戏全部震动，切回随系统无损还原</div>
+        </div>
+      </div>
+      <div class="segmented" id="segHaptic">
+        <button class="seg-btn active" data-val="keep" onclick="setHaptic('keep')">随系统</button>
+        <button class="seg-btn" data-val="off" onclick="setHaptic('off')">全关震动</button>
+        <button class="seg-btn" data-val="soft" onclick="setHaptic('soft')">轻柔</button>
+        <button class="seg-btn" data-val="crisp" onclick="setHaptic('crisp')">清脆</button>
+        <button class="seg-btn" data-val="strong" onclick="setHaptic('strong')">强劲</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="row-left">
+        <div class="app-icon ic-teal">◈</div>
+        <div class="row-text">
+          <div class="row-title">背景高斯模糊属性开关</div>
+          <div class="row-desc" id="blurDesc">仅写 blur 开关，保留本机原厂视觉档位不降级</div>
+        </div>
+      </div>
+      <label class="ios-switch">
+        <input type="checkbox" id="swBlur" onchange="setHyperBlur(this.checked)" />
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- Section 6: Deep Governance & Maintenance -->
+  <div class="section-title">全机模块审计与极客维护</div>
+  <div class="cc-grid">
+    <button class="cc-tile" onclick="runAction('audit_system', '全机模块深度审计报告')">
+      <div class="cc-tile-head">
+        <div class="app-icon ic-indigo">🩺</div>
+        <span style="font-size:12px;color:var(--text-2);">只读体检</span>
+      </div>
+      <div class="cc-tile-title">全机模块审计</div>
+      <div class="cc-tile-sub">查跨模块 prop 冲突、常驻内存、控充与 MD5</div>
+    </button>
+
+    <button class="cc-tile" onclick="runAction('dexopt_hot', '高频重度应用精准编译')">
+      <div class="cc-tile-head">
+        <div class="app-icon ic-purple">🚀</div>
+        <span style="font-size:12px;color:var(--text-2);">ART 提速</span>
+      </div>
+      <div class="cc-tile-title">高频应用编译</div>
+      <div class="cc-tile-sub">对已勾选的常用应用与 SystemUI 执行精准编译</div>
+    </button>
+
+    <button class="cc-tile" onclick="scanAndCleanAds()">
+      <div class="cc-tile-head">
+        <div class="app-icon ic-blue">🧹</div>
+        <span style="font-size:12px;color:var(--text-2);">先扫后清</span>
+      </div>
+      <div class="cc-tile-title">广告缓存清理</div>
+      <div class="cc-tile-sub">先列出匹配目录与体积，经你确认后再清理</div>
+    </button>
+
+    <button class="cc-tile" onclick="runAction('fstrim_ufs', 'UFS 闪存 TRIM 整理')">
+      <div class="cc-tile-head">
+        <div class="app-icon ic-teal">✨</div>
+        <span style="font-size:12px;color:var(--text-2);">闪存保养</span>
+      </div>
+      <div class="cc-tile-title">UFS 闪存整理</div>
+      <div class="cc-tile-sub">执行 fstrim 清理废弃块，保持长期写入流畅</div>
+    </button>
+
+    <button class="cc-tile" onclick="runAction('drop_caches', '释放后台页缓存')">
+      <div class="cc-tile-head">
+        <div class="app-icon ic-green">⚡</div>
+        <span style="font-size:12px;color:var(--text-2);">即时生效</span>
+      </div>
+      <div class="cc-tile-title">释放内存缓存</div>
+      <div class="cc-tile-sub">执行 sync 并安全回收闲置页缓存</div>
+    </button>
+
+
+    <button class="cc-tile" onclick="runAction('hw_probe', 'SM8475 硬件透视卡')">
+      <div class="cc-tile-head">
+        <div class="app-icon ic-orange">🔬</div>
+        <span style="font-size:12px;color:var(--text-2);">按需探针</span>
+      </div>
+      <div class="cc-tile-title">SM8475 硬件透视</div>
+      <div class="cc-tile-sub">4+3+1 频率、Adreno/mok 档位与快充握手协议</div>
+    </button>
+
+    <button class="cc-tile" onclick="openAppPicker('art')">
+      <div class="cc-tile-head">
+        <div class="app-icon ic-blue">📋</div>
+        <span style="font-size:12px;color:var(--text-2);" id="artCntBadge">自定义名单</span>
+      </div>
+      <div class="cc-tile-title">勾选 ART 编译应用</div>
+      <div class="cc-tile-sub">可视化勾选已装第三方应用加入高频编译清单</div>
+    </button>
+
+    <button class="cc-tile" onclick="runAction('clean_ota', '清理 OTA 更新缓存')">
+      <div class="cc-tile-head">
+        <div class="app-icon ic-pink">🗑</div>
+        <span style="font-size:12px;color:var(--text-2);">防偷更</span>
+      </div>
+      <div class="cc-tile-title">清理 OTA 更新缓存</div>
+      <div class="cc-tile-sub">清空 /data/ota_package 防止后台偷下更新占空间</div>
+    </button>
+
+    <button class="cc-tile" onclick="runAction('clean_dumps', '清空系统崩溃转储')">
+      <div class="cc-tile-head">
+        <div class="app-icon ic-orange">🧻</div>
+        <span style="font-size:12px;color:var(--text-2);">深度清杂</span>
+      </div>
+      <div class="cc-tile-title">清空崩溃转储日志</div>
+      <div class="cc-tile-sub">安全清理 tombstones / anr / dropbox 冗余转储</div>
+    </button>
+
+    <button class="cc-tile" onclick="runAction('snapshot_env', '环境清单快照与备份')">
+      <div class="cc-tile-head">
+        <div class="app-icon ic-green">💾</div>
+        <span style="font-size:12px;color:var(--text-2);">防翻车</span>
+      </div>
+      <div class="cc-tile-title">环境清单快照</div>
+      <div class="cc-tile-sub">导出 KSU 模块+应用清单+配置备份到 Download</div>
+    </button>
+
+    <button class="cc-tile" onclick="confirmRestoreCfg()">
+      <div class="cc-tile-head">
+        <div class="app-icon ic-teal">♻️</div>
+        <span style="font-size:12px;color:var(--text-2);">配置回滚</span>
+      </div>
+      <div class="cc-tile-title">恢复配置备份</div>
+      <div class="cc-tile-sub">从最近一次快照还原 config.conf 设置项</div>
+    </button>
+
+    <button class="cc-tile danger" onclick="confirmReboot()">
+      <div class="cc-tile-head">
+        <div class="app-icon ic-gray">⏻</div>
+        <span style="font-size:12px;color:var(--text-2);">系统电源</span>
+      </div>
+      <div class="cc-tile-title">重启手机生效</div>
+      <div class="cc-tile-sub">使开机动画、音效、Hosts 与 Emoji 一并生效</div>
+    </button>
+  </div>
+
+  <div class="footer-note">
+    Apple Ultimate Suite v3.4.6 · Redmi K50 Ultra (diting) · KernelSU WebUI<br/>
+    物理插线控充 + 深度省电去广告 + 一键导日志 + 果味全家桶 · 100% 本地离线
+  </div>
+</div>
+
+<div id="sheetMask" class="sheet-mask" onclick="if(event.target===this) closeSheet()">
+  <div class="sheet">
+    <h3 id="sheetTitle" class="sheet-title">执行结果</h3>
+    <div id="sheetLog" class="sheet-log">正在执行...</div>
+    <div id="sheetBtns" class="sheet-btns">
+      <button class="btn-ios btn-primary" onclick="closeSheet()">完成</button>
+    </div>
+  </div>
+</div>
+
+
+<div id="pickerMask" class="sheet-mask" onclick="if(event.target===this) closePicker()">
+  <div class="sheet">
+    <h3 id="pickerTitle" class="sheet-title">选择应用</h3>
+    <input id="pickerSearch" class="picker-search" type="text" placeholder="搜索包名或常见中文名..." oninput="renderPickerItems()" />
+    <div id="pickerList" class="picker-list">正在加载已装应用...</div>
+    <div class="sheet-btns">
+      <button class="btn-ios btn-secondary" onclick="closePicker()">取消</button>
+      <button class="btn-ios btn-primary" onclick="savePicker()">保存名单</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SCRIPT_CANDIDATES = [
+  "/data/adb/modules/apple_k50u_toolbox/scripts/toolbox.sh",
+  "/data/adb/modules_update/apple_k50u_toolbox/scripts/toolbox.sh",
+  "./scripts/toolbox.sh"
+];
+let cbCounter = 0, isKsuEnv = false, isRefreshing = false, isHotRefreshing = false, pendingActions = 0, lastStatus = null, currUnitUA = null, toastTimer = null, audioCtx = null, peakWatt = 0, previewPlayer = null, pickerMode = "game", pickerApps = [];
+const APP_LABELS = {"mark.via":"Via 浏览器","com.tencent.mm":"微信","com.tencent.mobileqq":"QQ","tv.danmaku.bili":"哔哩哔哩","com.bilibili.app.in":"B站国际版","com.coolapk.market":"酷安","com.eg.android.AlipayGphone":"支付宝","com.taobao.taobao":"淘宝","com.xunmeng.pinduoduo":"拼多多","com.ss.android.ugc.aweme":"抖音","com.miHoYo.Yuanshen":"原神","com.miHoYo.hkrpg":"崩坏：星穹铁道","com.miHoYo.Nap":"绝区零","com.kurogame.mingchao":"鸣潮","com.tencent.tmgp.sgame":"王者荣耀","com.tencent.tmgp.pubgmhd":"和平精英","com.twitter.android":"X (Twitter)","org.telegram.messenger":"Telegram","com.github.android":"GitHub","com.deepseek.chat":"DeepSeek","com.openai.chatgpt":"ChatGPT","com.anthropic.claude":"Claude","ai.x.grok":"Grok","com.termux":"Termux"};
+
+function ksuExec(cmd, options = {}) {
+  return new Promise((resolve, reject) => {
+    if (typeof window.ksu === "undefined" || typeof window.ksu.exec !== "function") {
+      reject(new Error("DEMO_MODE")); return;
+    }
+    const cbName = "ksu_cb_" + Date.now() + "_" + (cbCounter++);
+    window[cbName] = (errno, stdout, stderr) => {
+      resolve({ errno, stdout: stdout || "", stderr: stderr || "" });
+      delete window[cbName];
+    };
+    try { window.ksu.exec(cmd, JSON.stringify(options), cbName); }
+    catch (e) { delete window[cbName]; reject(e); }
+  });
+}
+
+async function runToolbox(args) {
+  const probe = `if [ -f "${SCRIPT_CANDIDATES[0]}" ]; then sh "${SCRIPT_CANDIDATES[0]}" ${args}; elif [ -f "${SCRIPT_CANDIDATES[1]}" ]; then sh "${SCRIPT_CANDIDATES[1]}" ${args}; elif [ -f "${SCRIPT_CANDIDATES[2]}" ]; then sh "${SCRIPT_CANDIDATES[2]}" ${args}; else echo "ERR: toolbox.sh not found" >&2; (exit 127); fi`;
+  return ksuExec(probe);
+}
+
+function isKsuErrnoErr(errno) {
+  if (typeof errno === "boolean") return !errno;
+  if (errno === undefined || errno === null || errno === "") return false;
+  const code = Number(errno);
+  return !Number.isFinite(code) || code !== 0;
+}
+
+async function safeExec(args, onOk, refreshMs = 0) {
+  pendingActions++;
+  try {
+    const r = await runToolbox(args);
+    if (isKsuErrnoErr(r.errno)) {
+      throw new Error((r.stderr || r.stdout || ("exit " + r.errno)).trim());
+    }
+    if (onOk) onOk(r);
+    if (refreshMs > 0) setTimeout(() => refreshStatus(false), refreshMs);
+  } catch (e) {
+    showToast("执行失败：" + (e && e.message ? e.message : "KSU 通信异常"), "var(--red)");
+    setTimeout(() => refreshStatus(false), 300);
+  } finally {
+    pendingActions = Math.max(0, pendingActions - 1);
+  }
+}
+
+function showToast(msg, color = "var(--green)") {
+  const el = document.getElementById("toast");
+  document.getElementById("toastText").textContent = msg;
+  document.getElementById("toastDot").style.background = color;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function setSegmented(id, val) {
+  const wrap = document.getElementById(id);
+  if (!wrap) return;
+  wrap.querySelectorAll(".seg-btn").forEach(btn => {
+    btn.classList.toggle("active", String(btn.dataset.val) === String(val));
+  });
+}
+
+function escHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function rebuildDynamicSeg(id, items, currentVal, fnName, firstKey = "keep", firstLabel = "随系统") {
+  const wrap = document.getElementById(id);
+  if (!wrap || !items.length) return;
+  const uniq = [firstKey, ...items.filter(Boolean).slice(0, 3)];
+  wrap.innerHTML = uniq.map(v => {
+    const safeV = escHtml(v);
+    const label = escHtml(v === firstKey ? firstLabel : v.replace("night_charging", "硬件旁路").replace("input_suspend", "输入断充").replace("bypass", "直供").toUpperCase());
+    return `<button class="seg-btn${String(v)===String(currentVal)?' active':''}" data-val="${safeV}" onclick="${fnName}('${safeV}')">${label}</button>`;
+  }).join("");
+}
+
+function applyHotUI(d) {
+  const pct = Math.max(0, Math.min(100, Number(d.bat_level) || 0));
+  document.getElementById("batPct").textContent = pct + "%";
+  const ring = document.getElementById("batRing");
+  ring.style.strokeDashoffset = 295.3 * (1 - pct / 100);
+  ring.style.stroke = Number(d.charge_paused_hw) === 1 ? "var(--blue)" : (pct <= 20 ? "var(--red)" : (pct <= 40 ? "var(--orange)" : "var(--green)"));
+
+  if (Number(d.charge_paused_hw) === 1 && Number(d.cable_attached) === 1) {
+    document.getElementById("batState").textContent = "🛡 已停充保护";
+  } else {
+    const statusMap = { Charging: "⚡ 充电中", Discharging: "使用中", Full: "已充满", "Not charging": "已停充" };
+    document.getElementById("batState").textContent = statusMap[d.bat_status] || d.bat_status || "正常";
+  }
+
+  document.getElementById("batTemp").textContent = (Number(d.bat_temp) / 10).toFixed(1) + " °C";
+
+  const rawCurr = Number(d.bat_curr) || 0;
+  const rawVolt = Math.abs(Number(d.bat_volt) || 0);
+  let curr = Math.abs(rawCurr), volt = rawVolt;
+  if (curr > 20000 || rawVolt > 100000) currUnitUA = true;
+  const useUA = currUnitUA === true || curr > 10000;
+  if (useUA) curr /= 1e6; else curr /= 1e3;
+  if (volt > 100000) volt /= 1e6; else if (volt > 100) volt /= 1e3;
+  const watt = curr * volt;
+  if (Number(d.cable_attached) === 0) peakWatt = 0;
+  else if (d.bat_status === "Charging" && watt > peakWatt) peakWatt = watt;
+  const dir = (Number(d.charge_paused_hw) === 1 && Number(d.cable_attached) === 1) ? "旁路 " : (d.bat_status === "Charging" ? "+" : "-");
+  const protoRaw = (d.real_type || "").trim();
+  const protoOk = protoRaw && !/^(unknown|none|0)$/i.test(protoRaw) && Number(d.cable_attached) === 1;
+  const powerBase = `${dir}${watt.toFixed(1)}W` + (peakWatt > 1 ? ` (峰${peakWatt.toFixed(0)}W)` : "");
+  document.getElementById("batPower").innerHTML = escHtml(powerBase) + (protoOk ? `<span class="proto-chip">${escHtml(protoRaw)}</span>` : "");
+
+  document.getElementById("memStat").textContent = `${((Number(d.mem_avail)||0)/1024).toFixed(1)} / ${((Number(d.mem_total)||0)/1024).toFixed(1)} GB`;
+
+  if (d.charge_node !== undefined) {
+    const cableTxt = Number(d.cable_attached) === 1 ? "已物理插线" : "未插线";
+    const hwTxt = Number(d.charge_paused_hw) === 1 ? "硬件停充生效中" : "正常充电通路";
+    document.getElementById("chargeDesc").textContent = (!d.charge_node || d.charge_node === "none") ? "⚠️ 未检测到支持的硬件控充节点（当前内核不支持断充）" : `节点：${d.charge_node} · ${cableTxt} · ${hwTxt}`;
+  }
+
+  const ovBtn = document.getElementById("btnOverride");
+  if (Number(d.override_full) === 1) { ovBtn.textContent = "放行中 (点击恢复)"; ovBtn.classList.add("active"); }
+  else { ovBtn.textContent = "临时充满"; ovBtn.classList.remove("active"); }
+
+  if (d.zram_swaps !== undefined) {
+    document.getElementById("ramDesc").textContent = Number(d.zram_swaps) === 0
+      ? `当前 0 ZRAM 纯物理运存（可用 ${(Number(d.mem_avail)||0)} MB / 总计 ${(Number(d.mem_total)||0)} MB）`
+      : `当前活跃 Swap=${d.zram_swaps}（点击整理绝不改 Swap）`;
+  }
+}
+
+function applyStatusUI(d) {
+  lastStatus = Object.assign({}, d);
+  applyHotUI(lastStatus);
+
+  let hText = "--";
+  if (d.bat_cycles > 0 && d.bat_health_est > 0) hText = `${d.bat_cycles}次 · 约${d.bat_health_est}%`;
+  else if (d.bat_health_est > 0) hText = `约 ${d.bat_health_est}% (估)`;
+  document.getElementById("batHealth").textContent = hText;
+
+  if (d.bat_health_src === "cycle_cap_node_diverged") {
+    document.getElementById("batSectionTitle").textContent = `控充引擎 v3.4.6（节点 ${d.bat_node_pct}% / ${d.bat_cycles} 次循环，估算仅供参考）`;
+  }
+
+  document.getElementById("deviceModel").textContent = d.kernel ? `${d.model} · ${d.kernel.split('-')[0]}` : (d.model || "Redmi K50 Ultra");
+  document.getElementById("osLabel").textContent = `${d.hyperos || "HyperOS"} · Android ${d.android || "--"}`;
+  if (d.ksu_mod_total > 0) document.getElementById("modCountBadge").textContent = `KSU ${d.ksu_mod_enabled}/${d.ksu_mod_total} 启用`;
+
+  const cb = document.getElementById("conflictBanner");
+  if (d.legacy_boot_conflict && Number(d.bootanim_enable) === 1) {
+    document.getElementById("conflictNames").textContent = d.legacy_boot_conflict;
+    cb.classList.add("show");
+  } else cb.classList.remove("show");
+
+  if (d.charge_backends) {
+    const bks = d.charge_backends.trim().split(/\s+/).filter(Boolean);
+    if (bks.length > 1) {
+      document.getElementById("backendRow").style.display = "block";
+      rebuildDynamicSeg("segBackend", bks, d.charge_backend || "auto", "setChargeBackend", "auto", "自动");
+      document.getElementById("backendDesc").textContent = `检测到多后端：${bks.join(" / ")}（当前策略：${d.charge_backend}）`;
+    }
+  }
+
+  if (d.gms_installed === 0) {
+    document.getElementById("gmsDesc").textContent = "本机未检测到 GMS 谷歌框架，此项无需开启";
+  }
+  if (d.hosts_conflict) {
+    document.getElementById("hostsDesc").textContent = `⚠️ 检测到 ${d.hosts_conflict} 也在管理 hosts，建议二选一`;
+  } else if (d.hosts_rules > 0) {
+    document.getElementById("hostsDesc").textContent = `内置 ${d.hosts_rules} 条精选广告 SDK 拦截规则，免 VPN（重启生效）`;
+  }
+
+  document.getElementById("bootDesc").textContent = Number(d.bootanim_mounted) === 1
+    ? "已挂载 1220×2712 @ 60fps 270 帧（单份存储，SELinux 已就绪）"
+    : "已关闭内置开机动画，当前保留原机动画";
+  if (d.visual_rel) document.getElementById("blurDesc").textContent = `仅写 blur 开关，保留本机原厂视觉档位 (${d.visual_rel}) 不降级`;
+  if (d.selinux_ok === 1) document.getElementById("soundDesc").textContent = "已生效 · 18 组音效 + SELinux system_file 标签正常";
+  document.getElementById("customSoundDesc").textContent =
+    d.custom_sound_cnt > 0 ? `已检测到 ${d.custom_sound_cnt} 个外挂自定义 .ogg 音源` : "放入 custom_sounds/*.ogg 可覆盖任意音效";
+  document.getElementById("emojiDesc").textContent =
+    d.custom_emoji_ready === 1 ? "已就绪 · 已检测到 NotoColorEmoji.ttf，开启并重启即可" : "把 NotoColorEmoji.ttf 放入 custom_emoji/ 后开启";
+
+  if (d.tcp_avail) {
+    rebuildDynamicSeg("segTcp", d.tcp_avail.trim().split(/\s+/).filter(Boolean), d.tcp_cc, "setTcpCc");
+    document.getElementById("tcpDesc").textContent = `当前生效：${(d.tcp_cur || "未知").toUpperCase()}（内核支持：${d.tcp_avail}）`;
+  }
+  if (d.io_avail) {
+    rebuildDynamicSeg("segIo", d.io_avail.trim().split(/\s+/).filter(Boolean), d.io_sched, "setIoSched");
+    document.getElementById("ioDesc").textContent = `当前 UFS 调度：${d.io_cur || "默认"}（可选：${d.io_avail.trim()}）`;
+  }
+
+  setSegmented("segCharge", d.charge_limit);
+  setSegmented("segRefresh", d.refresh_mode);
+  setSegmented("segAnim", d.anim_scale);
+  document.getElementById("swBoot").checked = Number(d.bootanim_enable) === 1;
+  document.getElementById("swThermal").checked = Number(d.thermal_guard) === 1;
+  document.getElementById("swBypass").checked = Number(d.bypass_force) === 1;
+  document.getElementById("swSound").checked = Number(d.ios_sound) === 1;
+  document.getElementById("swEmoji").checked = Number(d.custom_emoji) === 1;
+  document.getElementById("swBlur").checked = Number(d.hyper_blur) === 1;
+  document.getElementById("swTcpTune").checked = Number(d.tcp_tune) === 1;
+  document.getElementById("swTelemetry").checked = Number(d.telemetry_kill) === 1;
+  document.getElementById("swGmsDoze").checked = Number(d.gms_doze) === 1;
+  document.getElementById("swHosts").checked = Number(d.adblock_hosts) === 1;
+
+  const hp = document.getElementById("healthPill");
+  if (hp) {
+    hp.classList.toggle("warn", d.health_dot !== "ok");
+    document.getElementById("healthText").textContent = d.health_msg || "资产全绿";
+  }
+  if (d.bootfix_count !== undefined) {
+    const gTxt = Number(d.gxml_mounted) === 1 ? "google.xml 已挂载" : "无 google.xml";
+    document.getElementById("bootfixDesc").textContent = `已迁入 ${d.bootfix_count} 条开机自愈任务 · ${gTxt}`;
+  }
+  if (d.game_cnt !== undefined) document.getElementById("gameBypassDesc").textContent = `已选 ${d.game_cnt} 个游戏 · 仅插线亮屏检测，熄屏零唤醒`;
+  if (d.art_cnt !== undefined && document.getElementById("artCntBadge")) document.getElementById("artCntBadge").textContent = `已选 ${d.art_cnt} 个`;
+  if (Number(d.slow_supported) === 1) document.getElementById("slowChargeRow").style.display = "block";
+  if (Number(d.frosty_active) === 1) document.getElementById("gmsDesc").textContent = "⚠️ 检测到 Frosty 启用中，建议保持关闭以免重复接管";
+  if (Number(d.yh_hosts_active) === 1) document.getElementById("hostsDesc").textContent = "⚠️ 检测到 YH_hosts 启用中，建议保持关闭由 YH_hosts 接管";
+
+  setSegmented("segThermalBypass", d.thermal_bypass_temp || 0);
+  setSegmented("segSlowCharge", d.slow_charge_ma || 0);
+  setSegmented("segActionMode", d.action_mode || "lock");
+  setSegmented("segDns", d.dns_mode || "keep");
+  setSegmented("segHaptic", d.haptic_mode || "keep");
+  setSegmented("segDoze", d.doze_mode || "keep");
+  if (document.getElementById("swLogd")) document.getElementById("swLogd").checked = Number(d.logd_silence) === 1;
+  if (document.getElementById("swWqEff")) document.getElementById("swWqEff").checked = Number(d.wq_power_eff) === 1;
+  if (Number(d.frosty_active) === 1) {
+    if (document.getElementById("dozeDesc")) document.getElementById("dozeDesc").textContent = "⚠️ 检测到 Frosty 启用中，以上三项均已自动避让";
+    if (document.getElementById("geekPowerSummary")) document.getElementById("geekPowerSummary").textContent = "极客省电进阶（Frosty 活跃 · 自动避让中）";
+  }
+  if (document.getElementById("swGameBypass")) document.getElementById("swGameBypass").checked = Number(d.game_bypass) === 1;
+  if (document.getElementById("swBypassNotify")) document.getElementById("swBypassNotify").checked = Number(d.bypass_notify) === 1;
+  if (document.getElementById("swLowBat")) document.getElementById("swLowBat").checked = Number(d.low_bat_guard) === 1;
+  if (document.getElementById("swBootfix")) document.getElementById("swBootfix").checked = Number(d.bootfix_enable) !== 0;
+  if (document.getElementById("swWifiNosleep")) document.getElementById("swWifiNosleep").checked = Number(d.wifi_nosleep) === 1;
+}
+
+async function refreshStatus(manual = false) {
+  if (isRefreshing && !manual) return;
+  isRefreshing = true;
+  try {
+    const res = await runToolbox("status");
+    isKsuEnv = true;
+    document.getElementById("connPill").classList.remove("demo");
+    document.getElementById("connText").textContent = "KSU Root 已连接";
+    applyStatusUI(JSON.parse(res.stdout.trim()));
+    if (manual) showToast("状态已刷新");
+  } catch (err) {
+    isKsuEnv = false;
+    document.getElementById("connPill").classList.add("demo");
+    document.getElementById("connText").textContent = "预览模式";
+    applyStatusUI({
+      model: "Redmi K50 Ultra", android: "17", hyperos: "HyperOS 4", kernel: "5.10-GKI",
+      visual_rel: "6", bat_level: 78, bat_temp: 295, bat_curr: -4800000, bat_volt: 4180000, bat_cycles: 42,
+      bat_health_est: 95, bat_node_pct: 92, bat_health_src: "cross_checked", bat_status: "Charging", real_type: "USB_PD",
+      cable_attached: 1, charge_paused_hw: 0, charge_node: "input_suspend",
+      charge_backends: "night_charging input_suspend", charge_backend: "auto", slow_supported: 1, slow_charge_ma: 0,
+      mem_total: 11164, mem_avail: 5120, zram_swaps: 0, bootanim_enable: 1, bootanim_mounted: 1, gxml_mounted: 1,
+      legacy_boot_conflict: "", frosty_active: 0, yh_hosts_active: 0, selinux_ok: 1,
+      health_dot: "ok", health_msg: "动画与音效全绿", tcp_cur: "cubic", tcp_avail: "reno cubic",
+      io_cur: "cpq", io_avail: "mq-deadline bfq cpq none", custom_sound_cnt: 0, custom_emoji_ready: 0,
+      hosts_conflict: "", hosts_rules: 82, gms_installed: 1, ksu_mod_total: 15, ksu_mod_enabled: 13,
+      bootfix_enable: 1, bootfix_count: 6, game_cnt: 8, art_cnt: 8,
+      charge_limit: 80, thermal_guard: 1, thermal_bypass_temp: 38, game_bypass: 1, bypass_force: 0,
+      bypass_notify: 1, override_full: 0, action_mode: "lock", low_bat_guard: 1,
+      refresh_mode: "keep", anim_scale: "keep", haptic_mode: "keep", ios_sound: 1, custom_emoji: 0, hyper_blur: 0,
+      tcp_cc: "keep", tcp_tune: 0, io_sched: "keep", wifi_nosleep: 0, dns_mode: "keep",
+      doze_mode: "keep", logd_silence: 0, wq_power_eff: 0, telemetry_kill: 0, gms_doze: 0, adblock_hosts: 0
+    });
+    if (manual) showToast("请在 KernelSU 管理器中打开", "var(--orange)");
+  } finally {
+    isRefreshing = false;
+  }
+}
+
+async function setTelemetryKill(on) {
+  if (!isKsuEnv) return showToast(`预览：关闭遥测${on ? "开启" : "关闭"}`, "var(--orange)");
+  await safeExec(`set_telemetry_kill ${on ? 1 : 0}`, r => showToast((r.stdout || "已更新").trim().replace(/^OK:\s*/, ""), on ? "var(--green)" : "var(--blue)"));
+}
+async function setGmsDoze(on) {
+  if (!isKsuEnv) return showToast(`预览：GMS Doze ${on ? "开启" : "关闭"}`, "var(--orange)");
+  await safeExec(`set_gms_doze ${on ? 1 : 0}`, r => {
+    const msg = (r.stdout || "已更新").trim().replace(/^OK:\s*/, "");
+    showToast(msg, msg.includes("避让") ? "var(--orange)" : (on ? "var(--green)" : "var(--blue)"));
+  }, 350);
+}
+async function setAdblockHosts(on) {
+  if (!isKsuEnv) return showToast(`预览：去广告 Hosts ${on ? "开启" : "关闭"}`, "var(--orange)");
+  await safeExec(`set_adblock_hosts ${on ? 1 : 0}`, r => {
+    const msg = (r.stdout || "已更新").trim().replace(/^OK:\s*/, "");
+    showToast(msg, msg.includes("避让") ? "var(--orange)" : "var(--blue)");
+  }, 350);
+}
+async function setChargeLimit(val) {
+  setSegmented("segCharge", val);
+  if (!isKsuEnv) return showToast(`预览：充电上限 ${val === 0 ? "关闭" : val + "%"}`, "var(--orange)");
+  await safeExec(`set_charge_limit ${val}`, r => showToast((r.stdout || "已更新").trim().replace(/^OK:\s*/, "")), 600);
+}
+async function setChargeBackend(bk) {
+  setSegmented("segBackend", bk);
+  if (!isKsuEnv) return showToast(`预览：控充后端 ${bk}`, "var(--orange)");
+  await safeExec(`set_charge_backend ${bk}`, () => showToast(`控充后端已切换为 ${bk}`, "var(--blue)"), 600);
+}
+async function toggleOverride() {
+  if (!isKsuEnv) return showToast("预览：切换临时充满至拔线", "var(--orange)");
+  await safeExec("toggle_override", r => showToast((r.stdout || "已切换").trim(), "var(--orange)"), 600);
+}
+async function setBypass(on) {
+  if (!isKsuEnv) return showToast(`预览：旁路停充${on ? "开启" : "关闭"}`, "var(--orange)");
+  await safeExec(`set_bypass ${on ? 1 : 0}`, r => showToast((r.stdout || "已更新").trim().replace(/^OK:\s*/, ""), on ? "var(--blue)" : "var(--green)"), 600);
+}
+async function setThermalGuard(on) {
+  if (!isKsuEnv) return showToast(`预览：高温保护${on ? "开启" : "关闭"}`, "var(--orange)");
+  await safeExec(`set_thermal_guard ${on ? 1 : 0}`, () => showToast(on ? "高温智能停充保护已开启" : "高温停充保护已关闭"));
+}
+async function setBootAnim(on) {
+  if (!isKsuEnv) return showToast(`预览：开机动画${on ? "开启" : "关闭"}`, "var(--orange)");
+  await safeExec(`set_bootanim ${on ? 1 : 0}`, () => showToast(on ? "白苹果开机动画已启用（重启生效）" : "已关闭内置开机动画（重启恢复）", "var(--blue)"), 400);
+}
+async function disableLegacyBoot() {
+  if (!isKsuEnv) return showToast("预览：停用旧动画模块", "var(--orange)");
+  await safeExec("disable_legacy_bootanim", r => openSheet("停用旧独立动画模块", (r.stdout || "完成").trim()), 400);
+}
+async function setIosSound(on) {
+  if (!isKsuEnv) return showToast(`预览：18 组 iOS 音效${on ? "开启" : "关闭"}`, "var(--orange)");
+  await safeExec(`set_ios_sound ${on ? 1 : 0}`, () => showToast(on ? "iOS 音效包已开启（重启生效）" : "已关闭音效包（重启恢复）", "var(--blue)"));
+}
+async function setCustomEmoji(on) {
+  if (!isKsuEnv) return showToast(`预览：外挂 Emoji ${on ? "开启" : "关闭"}`, "var(--orange)");
+  await safeExec(`set_custom_emoji ${on ? 1 : 0}`, r => {
+    const msg = (r.stdout || "").trim();
+    if (msg.includes("未找到")) { document.getElementById("swEmoji").checked = false; openSheet("未找到 Emoji 字体", msg); }
+    else showToast(msg || "已更新（重启生效）", "var(--purple)");
+  });
+}
+async function setTcpCc(algo) {
+  setSegmented("segTcp", algo);
+  if (!isKsuEnv) return showToast(`预览：TCP 算法 ${algo}`, "var(--orange)");
+  await safeExec(`set_tcp_cc ${algo}`, r => showToast((r.stdout || "TCP 算法已更新").trim().replace(/^OK:\s*/, "")), 400);
+}
+async function setTcpTune(on) {
+  if (!isKsuEnv) return showToast(`预览：TCP 低延迟调优${on ? "开启" : "关闭"}`, "var(--orange)");
+  await safeExec(`set_tcp_tune ${on ? 1 : 0}`, () => showToast(on ? "TCP 低延迟调优已即时生效" : "已恢复默认 TCP 参数"));
+}
+async function setIoSched(s) {
+  setSegmented("segIo", s);
+  if (!isKsuEnv) return showToast(`预览：UFS 调度器 ${s}`, "var(--orange)");
+  await safeExec(`set_io_sched ${s}`, () => showToast(`UFS 调度器已切换为 ${s}`), 400);
+}
+async function setRefresh(mode) {
+  setSegmented("segRefresh", mode);
+  if (!isKsuEnv) return showToast(`预览：刷新率 ${mode}`, "var(--orange)");
+  await safeExec(`set_refresh ${mode}`, () => showToast(`刷新率模式已设为 ${mode}`));
+}
+async function setAnim(sc) {
+  setSegmented("segAnim", sc);
+  if (!isKsuEnv) return showToast(`预览：动画倍率 ${sc}`, "var(--orange)");
+  await safeExec(`set_anim ${sc}`, () => showToast(sc === "keep" ? "动画倍率已交还系统" : `过渡动画已设为 ${sc}x`));
+}
+async function setHyperBlur(on) {
+  if (!isKsuEnv) return showToast(`预览：高斯模糊开关${on ? "开启" : "关闭"}`, "var(--orange)");
+  await safeExec(`set_hyper_blur ${on ? 1 : 0}`, () => showToast(on ? "高斯模糊属性已启用（重启生效）" : "已关闭模糊覆盖（重启生效）", "var(--blue)"));
+}
+async function scanAndCleanAds() {
+  openSheet("扫描开屏广告缓存", "正在只读扫描 /Android/data/*/cache，请稍候...", `<button class="btn-ios btn-secondary" disabled>扫描中...</button>`);
+  if (!isKsuEnv) {
+    setTimeout(() => openSheet("扫描开屏广告缓存", "当前为预览模式；真机中将先列出所有匹配的广告缓存目录与体积，经你确认后再删除。"), 350);
+    return;
+  }
+  pendingActions++;
+  try {
+    const r = await runToolbox("scan_ads");
+    const lines = (r.stdout || "").trim().split("\n");
+    const first = lines[0] || "";
+    const body = lines.slice(1).join("\n").trim() || "未发现可清理目录";
+    if (first.startsWith("FOUND=0") || !first.startsWith("FOUND=")) openSheet("扫描结果", body);
+    else openSheet("确认清理开屏广告缓存？", body,
+      `<button class="btn-ios btn-secondary" onclick="closeSheet()">取消</button>
+       <button class="btn-ios btn-danger" onclick="runAction('clean_ads', '清理完成')">确认删除</button>`);
+  } catch (e) { openSheet("扫描出错", e.message); }
+  finally { pendingActions = Math.max(0, pendingActions - 1); }
+}
+function openSheet(title, logText, buttonsHtml) {
+  document.getElementById("sheetTitle").textContent = title;
+  document.getElementById("sheetLog").textContent = logText;
+  document.getElementById("sheetBtns").innerHTML = buttonsHtml || `<button class="btn-ios btn-primary" onclick="closeSheet()">完成</button>`;
+  document.getElementById("sheetMask").classList.add("open");
+}
+function closeSheet() { document.getElementById("sheetMask").classList.remove("open"); }
+async function runAction(action, title) {
+  openSheet(title, "正在通过 KernelSU Root 执行，请稍候...", `<button class="btn-ios btn-secondary" disabled>执行中...</button>`);
+  if (!isKsuEnv) {
+    setTimeout(() => openSheet(title, "当前为浏览器预览模式，请刷入模块后在 KernelSU 管理器中打开 WebUI。"), 350);
+    return;
+  }
+  pendingActions++;
+  try {
+    const r = await runToolbox(action);
+    openSheet(title, (r.stdout || r.stderr || "执行完成").trim());
+    refreshStatus(false);
+  } catch (e) { openSheet(title, "执行出错：" + e.message); }
+  finally { pendingActions = Math.max(0, pendingActions - 1); }
+}
+function confirmReboot() {
+  openSheet("重启手机？", "重启后，白苹果开机动画、18 组 iOS 音效、Hosts 与外挂 Emoji 将一并生效。",
+    `<button class="btn-ios btn-secondary" onclick="closeSheet()">取消</button>
+     <button class="btn-ios btn-danger" onclick="doReboot()">立即重启</button>`);
+}
+async function doReboot() {
+  closeSheet();
+  if (!isKsuEnv) return showToast("预览模式无法重启", "var(--orange)");
+  showToast("正在重启手机...", "var(--red)");
+  await safeExec("reboot");
+}
+function toggleTheme() {
+  const html = document.documentElement;
+  const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  html.setAttribute("data-theme", next);
+  document.getElementById("themeBtn").textContent = next === "dark" ? "☀︎" : "☾";
+  try { localStorage.setItem("k50u_theme", next); } catch (e) {}
+}
+const PREVIEW_FILES = { lock: "Lock.ogg", charge: "ChargingStarted.ogg", nfc: "NFCSuccess.ogg", tock: "KeypressStandard.ogg", camera: "screenshot.ogg", video: "VideoRecord.ogg" };
+function previewSound(type) {
+  const fname = PREVIEW_FILES[type];
+  if (fname) {
+    try {
+      if (previewPlayer) { previewPlayer.pause(); previewPlayer = null; }
+      previewPlayer = new Audio("./preview/" + fname);
+      const p = previewPlayer.play();
+      if (p && typeof p.then === "function") {
+        p.then(() => showToast("正在试听包内真机原声: " + fname, "var(--purple)"))
+         .catch(() => previewSoundSynth(type));
+        return;
+      }
+      showToast("正在试听包内真机原声: " + fname, "var(--purple)");
+      return;
+    } catch (e) {}
+  }
+  previewSoundSynth(type);
+}
+function previewSoundSynth(type) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const playTone = (f, off, d, vol = 0.22, wave = "sine") => {
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = wave; osc.frequency.setValueAtTime(f, now + off);
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(vol, now + off + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.001, now + off + d);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now + off); osc.stop(now + off + d + 0.02);
+    };
+    if (type === "lock" || type === "tock") {
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(type === "lock" ? 820 : 680, now);
+      osc.frequency.exponentialRampToValueAtTime(type === "lock" ? 320 : 420, now + 0.028);
+      g.gain.setValueAtTime(0.35, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+      osc.connect(g).connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.035);
+    } else if (type === "charge") {
+      playTone(392.0, 0, 0.35, 0.22); playTone(523.25, 0.09, 0.55, 0.25); playTone(659.25, 0.09, 0.45, 0.14);
+    } else if (type === "nfc") {
+      playTone(659.25, 0, 0.30, 0.22); playTone(1318.5, 0, 0.25, 0.10);
+      playTone(987.77, 0.095, 0.48, 0.26); playTone(1975.5, 0.095, 0.32, 0.09);
+    } else if (type === "video") {
+      playTone(1174.66, 0, 0.15, 0.22); playTone(2349.32, 0, 0.12, 0.06);
+    } else if (type === "camera") {
+      [0, 0.038].forEach((off, idx) => {
+        const len = Math.floor(audioCtx.sampleRate * 0.035);
+        const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.18));
+        const src = audioCtx.createBufferSource(); src.buffer = buf;
+        const flt = audioCtx.createBiquadFilter(); flt.type = "bandpass"; flt.frequency.value = idx === 0 ? 3400 : 2200;
+        const g = audioCtx.createGain(); g.gain.value = 0.52;
+        src.connect(flt).connect(g).connect(audioCtx.destination);
+        src.start(now + off);
+      });
+    }
+    showToast("正在试听 iOS 拟真音效", "var(--purple)");
+  } catch (e) { showToast("当前 WebView 不支持试听", "var(--orange)"); }
+}
+
+async function applyProfile(p) {
+  if (!isKsuEnv) return showToast("预览：切换场景 " + p, "var(--orange)");
+  await safeExec("apply_profile " + p, r => showToast((r.stdout || "已切换").trim(), "var(--blue)"), 500);
+}
+async function setThermalBypass(v) {
+  setSegmented("segThermalBypass", v);
+  if (!isKsuEnv) return showToast("预览：高温自动旁路 " + v + "℃", "var(--orange)");
+  await safeExec("set_thermal_bypass " + v, r => showToast((r.stdout || "已更新").trim().replace(/^OK:\s*/, ""), "var(--orange)"), 500);
+}
+async function setGameBypass(on) {
+  if (!isKsuEnv) return showToast("预览：游戏旁路" + (on ? "开启" : "关闭"), "var(--orange)");
+  await safeExec("set_game_bypass " + (on ? 1 : 0), r => showToast((r.stdout || "已更新").trim().replace(/^OK:\s*/, ""), "var(--purple)"));
+}
+async function setBypassNotify(on) {
+  if (!isKsuEnv) return showToast("预览：旁路通知" + (on ? "开启" : "关闭"), "var(--orange)");
+  await safeExec("set_bypass_notify " + (on ? 1 : 0), r => showToast((r.stdout || "已更新").trim().replace(/^OK:\s*/, ""), "var(--blue)"));
+}
+async function setSlowCharge(ma) {
+  setSegmented("segSlowCharge", ma);
+  if (!isKsuEnv) return showToast("预览：夜间慢充 " + ma + "mA", "var(--orange)");
+  await safeExec("set_slow_charge " + ma, r => showToast((r.stdout || "已更新").trim().replace(/^OK:\s*/, ""), "var(--teal)"));
+}
+async function setLowBatGuard(on) {
+  if (!isKsuEnv) return showToast("预览：低电护航" + (on ? "开启" : "关闭"), "var(--orange)");
+  await safeExec("set_low_bat_guard " + (on ? 1 : 0), r => showToast((r.stdout || "已更新").trim().replace(/^OK:\s*/, "")));
+}
+async function setActionMode(m) {
+  setSegmented("segActionMode", m);
+  if (!isKsuEnv) return showToast("预览：快捷按钮 " + m, "var(--orange)");
+  await safeExec("set_action_mode " + m, r => showToast((r.stdout || "已更新").trim().replace(/^OK:\s*/, ""), "var(--blue)"));
+}
+async function setBootfixEnable(on) {
+  if (!isKsuEnv) return showToast("预览：开机自愈" + (on ? "开启" : "暂停"), "var(--orange)");
+  await safeExec("set_bootfix_enable " + (on ? 1 : 0), r => showToast((r.stdout || "已更新").trim().replace(/^OK:\s*/, "")));
+}
+async function setWifiNosleep(on) {
+  if (!isKsuEnv) return showToast("预览：Wi-Fi防断流" + (on ? "开启" : "关闭"), "var(--orange)");
+  await safeExec("set_wifi_nosleep " + (on ? 1 : 0), r => showToast((r.stdout || "已更新").trim().replace(/^OK:\s*/, ""), "var(--teal)"));
+}
+async function setDns(m) {
+  setSegmented("segDns", m);
+  if (!isKsuEnv) return showToast("预览：DNS " + m, "var(--orange)");
+  await safeExec("set_dns " + m, r => showToast((r.stdout || "已更新").trim().replace(/^OK:\s*/, ""), "var(--purple)"));
+}
+async function setHaptic(m) {
+  setSegmented("segHaptic", m);
+  if (!isKsuEnv) return showToast("预览：震动模式 " + (m === "off" ? "全关震动" : m), "var(--orange)");
+  await safeExec("set_haptic " + m, r => showToast((r.stdout || "已更新").trim().replace(/^OK:\s*/, ""), m === "off" ? "var(--blue)" : "var(--pink)"));
+}
+async function setDozeMode(m) {
+  setSegmented("segDoze", m);
+  if (!isKsuEnv) return showToast("预览：Doze 档位 " + m, "var(--orange)");
+  await safeExec("set_doze_mode " + m, r => {
+    const msg = (r.stdout || "已更新").trim().replace(/^OK:\s*/, "");
+    showToast(msg, msg.includes("避让") ? "var(--orange)" : "var(--indigo)");
+  }, 350);
+}
+async function setLogd(on) {
+  if (!isKsuEnv) return showToast("预览：日志静默" + (on ? "开启" : "关闭"), "var(--orange)");
+  await safeExec("set_logd " + (on ? 1 : 0), r => {
+    const msg = (r.stdout || "已更新").trim().replace(/^OK:\s*/, "");
+    showToast(msg, (msg.includes("跳过") || msg.includes("避让")) ? "var(--orange)" : "var(--blue)");
+  }, 350);
+}
+async function setWqEff(on) {
+  if (!isKsuEnv) return showToast("预览：工作队列节能" + (on ? "开启" : "关闭"), "var(--orange)");
+  await safeExec("set_wq_eff " + (on ? 1 : 0), r => {
+    const msg = (r.stdout || "已更新").trim().replace(/^OK:\s*/, "");
+    showToast(msg, (msg.includes("跳过") || msg.includes("避让")) ? "var(--orange)" : "var(--teal)");
+  }, 350);
+}
+function confirmRestoreCfg() {
+  openSheet("恢复最近一次配置备份？", "将使用 config.backup.conf 覆盖当前 config.conf（由「环境清单快照」生成）。",
+    `<button class="btn-ios btn-secondary" onclick="closeSheet()">取消</button>
+     <button class="btn-ios btn-primary" onclick="runAction('restore_cfg', '恢复配置备份')">确认恢复</button>`);
+}
+async function openAppPicker(mode) {
+  pickerMode = mode;
+  document.getElementById("pickerTitle").textContent = mode === "game" ? "勾选前台游戏旁路名单" : "勾选定向 ART 编译名单";
+  document.getElementById("pickerSearch").value = "";
+  document.getElementById("pickerList").innerHTML = "正在瞬时读取已装第三方应用...";
+  document.getElementById("pickerMask").classList.add("open");
+  if (!isKsuEnv) {
+    pickerApps = [
+      { pkg: "com.tencent.mm", checked: mode === "art" },
+      { pkg: "tv.danmaku.bili", checked: mode === "art" },
+      { pkg: "com.coolapk.market", checked: mode === "art" },
+      { pkg: "com.miHoYo.Yuanshen", checked: mode === "game" }
+    ];
+    renderPickerItems(); return;
+  }
+  pendingActions++;
+  try {
+    const r = await runToolbox("list_apps " + mode);
+    pickerApps = (r.stdout || "").trim().split("\n").filter(Boolean).map(line => {
+      const idx = line.indexOf("|");
+      return { checked: line.slice(0, idx) === "1", pkg: line.slice(idx + 1).trim() };
+    });
+    pickerApps.sort((a, b) => (b.checked - a.checked) || a.pkg.localeCompare(b.pkg));
+    renderPickerItems();
+  } catch (e) {
+    document.getElementById("pickerList").textContent = "读取应用列表失败：" + e.message;
+  } finally {
+    pendingActions = Math.max(0, pendingActions - 1);
+  }
+}
+function renderPickerItems() {
+  const q = (document.getElementById("pickerSearch").value || "").toLowerCase().trim();
+  const list = document.getElementById("pickerList");
+  const filtered = pickerApps.filter(it => {
+    const cn = (APP_LABELS[it.pkg] || "").toLowerCase();
+    return !q || it.pkg.toLowerCase().includes(q) || cn.includes(q);
+  });
+  list.innerHTML = filtered.map(it => {
+    const cn = escHtml(APP_LABELS[it.pkg] || it.pkg.split(".").pop());
+    const safePkg = escHtml(it.pkg);
+    return `<label class="picker-item"><div class="picker-meta"><div>${cn}</div><div class="picker-pkg">${safePkg}</div></div><input type="checkbox" ${it.checked ? "checked" : ""} onchange="togglePickerApp('${safePkg}', this.checked)" /></label>`;
+  }).join("") || '<div style="padding:12px;color:var(--text-2);text-align:center;">无匹配应用</div>';
+}
+function togglePickerApp(pkg, checked) {
+  const it = pickerApps.find(x => x.pkg === pkg);
+  if (it) it.checked = checked;
+}
+function closePicker() { document.getElementById("pickerMask").classList.remove("open"); }
+async function savePicker() {
+  const sel = pickerApps.filter(x => x.checked).map(x => x.pkg).join(",");
+  closePicker();
+  if (!isKsuEnv) return showToast("预览：已保存 " + (sel ? sel.split(",").length : 0) + " 个应用", "var(--orange)");
+  const cmd = pickerMode === "game" ? "save_game_pkgs" : "save_art_pkgs";
+  await safeExec(cmd + " " + (sel || "__EMPTY__"), r => showToast((r.stdout || "名单已保存").trim().replace(/^OK:\s*/, ""), "var(--green)"), 400);
+}
+
+async function refreshHotTelemetry() {
+  if (!isKsuEnv || document.hidden || isHotRefreshing || isRefreshing || pendingActions > 0 || !lastStatus) return;
+  isHotRefreshing = true;
+  try {
+    const res = await runToolbox("fast_status");
+    if (isKsuErrnoErr(res.errno)) return;
+    const hot = JSON.parse((res.stdout || "").trim());
+    Object.assign(lastStatus, hot);
+    applyHotUI(lastStatus);
+  } catch (e) {
+    // 热轮询单次抖动静默忽略，等待下次 tick 或冷同步恢复
+  } finally {
+    isHotRefreshing = false;
+  }
+}
+
+(function init() {
+  try {
+    if (localStorage.getItem("k50u_theme") === "light") {
+      document.documentElement.setAttribute("data-theme", "light");
+      document.getElementById("themeBtn").textContent = "☾";
+    }
+  } catch (e) {}
+  refreshStatus(false);
+  setInterval(() => { refreshHotTelemetry(); }, 1000);
+  setInterval(() => { if (isKsuEnv && !document.hidden && pendingActions === 0 && !isHotRefreshing) refreshStatus(false); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (isKsuEnv && !document.hidden) refreshStatus(false); });
+})();
+</script>
+</body>
+</html>

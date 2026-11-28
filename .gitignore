@@ -1,0 +1,21 @@
+# 构建产物与打包文件
+*.zip
+!bootanimation.zip
+
+# 运行期数据（不该进仓库）
+config.conf
+config.backup.conf
+bootfix.log
+*.log
+.health_cache
+game_pkgs.list
+art_pkgs.list
+disabled_pkgs.list
+custom_sounds/
+custom_emoji/
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+*.tmp
+*~

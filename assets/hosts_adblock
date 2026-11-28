@@ -1,0 +1,96 @@
+# Apple K50U Toolbox v3.2 - Curated Lightweight Ad-SDK Blocklist
+# Only targets mobile splash/banner/tracking SDK endpoints (safe for WeChat/Alipay/Taobao/Bili/Google/GitHub)
+
+# --- Xiaomi / MIUI Ad & Analytics Endpoints ---
+0.0.0.0 api.ad.xiaomi.com
+0.0.0.0 api.admob.xiaomi.com
+0.0.0.0 sdkconfig.ad.xiaomi.com
+0.0.0.0 sdkconfig.ad.intl.xiaomi.com
+0.0.0.0 tracking.miui.com
+0.0.0.0 tracking.intl.miui.com
+0.0.0.0 data.mistat.xiaomi.com
+0.0.0.0 data.mistat.intl.xiaomi.com
+0.0.0.0 logupdate.avlyun.sec.miui.com
+0.0.0.0 m.track.ad.xiaomi.com
+0.0.0.0 test.ad.xiaomi.com
+0.0.0.0 globalapi.ad.xiaomi.com
+0.0.0.0 new.api.ad.xiaomi.com
+0.0.0.0 zeus.ad.xiaomi.com
+
+# --- ByteDance / Pangle / CSJ (穿山甲开屏/信息流广告) ---
+0.0.0.0 api-access.pangolin-sdk-toutiao.com
+0.0.0.0 api-access.pangolin-sdk-toutiao1.com
+0.0.0.0 log-api.pangolin-sdk-toutiao.com
+0.0.0.0 log-api-use.pangolin-sdk-toutiao.com
+0.0.0.0 sf3-fe-tos.pglstatp-toutiao.com
+0.0.0.0 sf6-fe-tos.pglstatp-toutiao.com
+0.0.0.0 is.snssdk.com
+0.0.0.0 bds.snssdk.com
+0.0.0.0 extlog.snssdk.com
+0.0.0.0 pangolin.snssdk.com
+0.0.0.0 toblog.ctobsnssdk.com
+0.0.0.0 tnc3-bjlgy.zijieapi.com
+0.0.0.0 tnc3-aliec2.zijieapi.com
+
+# --- Tencent GDT / YLH (优量汇/广点通广告) ---
+0.0.0.0 mi.gdt.qq.com
+0.0.0.0 v.gdt.qq.com
+0.0.0.0 win.gdt.qq.com
+0.0.0.0 ii.gdt.qq.com
+0.0.0.0 sdk.e.qq.com
+0.0.0.0 pgdt.gtimg.cn
+0.0.0.0 splashqqlive.gtimg.com
+0.0.0.0 adsmind.ugdtimg.com
+0.0.0.0 us.l.qq.com
+0.0.0.0 livep.l.qq.com
+0.0.0.0 rmonitor.qq.com
+0.0.0.0 oth.eve.mdt.qq.com
+0.0.0.0 oth.str.mdt.qq.com
+
+# --- Baidu MobAds (百青藤广告) ---
+0.0.0.0 mobads.baidu.com
+0.0.0.0 mobads-logs.baidu.com
+0.0.0.0 mobads-pre-config.cdn.bcebos.com
+0.0.0.0 wn.pos.baidu.com
+0.0.0.0 cpro.baidustatic.com
+0.0.0.0 hm.baidu.com
+0.0.0.0 als.baidu.com
+0.0.0.0 nsclick.baidu.com
+
+# --- Kwai / Mintegral / Sigmob / Klevin / AnyThink ---
+0.0.0.0 open.e.kuaishou.com
+0.0.0.0 gdfp.gifshow.com
+0.0.0.0 net.rayjump.com
+0.0.0.0 setting.rayjump.com
+0.0.0.0 analytics.rayjump.com
+0.0.0.0 adservice.sigmob.cn
+0.0.0.0 dc.sigmob.cn
+0.0.0.0 api.anythinktech.com
+0.0.0.0 tk.anythinktech.com
+0.0.0.0 ad.beizi.biz
+0.0.0.0 api-htp.beizi.biz
+
+# --- Common Mobile Ad & Telemetry Trackers ---
+0.0.0.0 alog.umeng.com
+0.0.0.0 alogs.umeng.com
+0.0.0.0 ulogs.umeng.com
+0.0.0.0 plbslog.umeng.com
+0.0.0.0 errlog.umeng.com
+0.0.0.0 adashx.m.taobao.com
+0.0.0.0 adashxgc.ut.taobao.com
+0.0.0.0 h-adashx.ut.taobao.com
+0.0.0.0 amdc.m.taobao.com
+0.0.0.0 ad.doubleclick.net
+0.0.0.0 googleads.g.doubleclick.net
+0.0.0.0 pagead2.googlesyndication.com
+0.0.0.0 tpc.googlesyndication.com
+0.0.0.0 app-measurement.com
+0.0.0.0 d.applovin.com
+0.0.0.0 rt.applovin.com
+0.0.0.0 prod-mediation-events.applovin.com
+0.0.0.0 ads.vungle.com
+0.0.0.0 config.ads.vungle.com
+0.0.0.0 auction.unityads.unity3d.com
+0.0.0.0 config.unityads.unity3d.com
+0.0.0.0 init.supersonicads.com
+0.0.0.0 outcome-ssp.supersonicads.com

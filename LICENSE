@@ -1,0 +1,36 @@
+MIT License
+
+Copyright (c) 2026 Custom-K50U
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+注意 / NOTICE
+
+本许可仅覆盖模块的脚本、WebUI 与配置代码。
+
+模块内打包的以下资源为第三方素材（版权归 Apple Inc. 所有），
+不适用上述 MIT 许可，仅随模块提供、仅供个人设备美化使用，
+请勿商用、请勿单独分发：
+
+  - system/product/media/bootanimation.zip
+  - system/product/media/audio/ui/*.ogg
+  - audio_pack/*.ogg
+  - webroot/preview/*.ogg
