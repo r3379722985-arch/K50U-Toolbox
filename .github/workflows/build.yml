@@ -42,7 +42,8 @@ jobs:
             -x '.gitignore' \
             -x 'LICENSE' \
             -x '*.md' \
-            -x 'K50U-Toolbox-*.zip'
+            -x 'K50U-Toolbox-*.zip' \
+            -x 'build_*.py'
           unzip -l "${{ steps.meta.outputs.zip }}" | head -20
 
       - name: Sanity check

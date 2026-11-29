@@ -6,6 +6,22 @@ CONF_DIR="/data/adb/apple_k50u_toolbox"
 CONF_FILE="$CONF_DIR/config.conf"
 TOOLBOX="$MODDIR/scripts/toolbox.sh"
 GAME_PKGS_FILE="$CONF_DIR/game_pkgs.list"
+PID_FILE="$CONF_DIR/daemon.pid"
+
+mkdir -p "$CONF_DIR" 2>/dev/null
+if [ -f "$PID_FILE" ]; then
+  _oldp=$(cat "$PID_FILE" 2>/dev/null | tr -dc '0-9')
+  if [ -n "$_oldp" ] && [ "$_oldp" != "$$" ] && kill -0 "$_oldp" 2>/dev/null; then
+    if tr '\0' ' ' < "/proc/$_oldp/cmdline" 2>/dev/null | grep -q "apple_k50u_toolbox/service.sh"; then
+      kill "$_oldp" 2>/dev/null
+      sleep 1
+      kill -0 "$_oldp" 2>/dev/null && kill -9 "$_oldp" 2>/dev/null
+    fi
+  fi
+fi
+echo "$$" > "$PID_FILE" 2>/dev/null
+trap '[ "$(cat "$PID_FILE" 2>/dev/null)" = "$$" ] && rm -f "$PID_FILE" 2>/dev/null' EXIT
+trap 'exit 0' INT TERM HUP
 
 while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done
 sleep 10
@@ -36,15 +52,24 @@ fi
 post_bypass_notify() {
   [ "${BYPASS_NOTIFY:-0}" = "1" ] || return 0
   if [ "$1" = "1" ]; then
-    cmd notification post -t "K50U 旁路保护已介入" "k50u_bypass_tag" "$2" </dev/null >/dev/null 2>&1
+    cmd notification post -t "K50U 控充保护已介入" "k50u_bypass_tag" "$2" </dev/null >/dev/null 2>&1
   else
     cmd notification post -t "K50U 已恢复正常充电" "k50u_bypass_tag" "$2" </dev/null >/dev/null 2>&1
   fi
 }
 
+format_pause_desc() {
+  _f_be="$1"; _f_ctx="$2"
+  case "$_f_be" in
+    bypass) echo "${_f_ctx}：硬件旁路直供 (${_f_be})" ;;
+    night_charging) echo "${_f_ctx}：夜间停充保护 (${_f_be})" ;;
+    *) echo "${_f_ctx}：暂停充电（${_f_be} 输入断充，改用电池供电，电量会下降）" ;;
+  esac
+}
+
 is_game_foreground() {
   [ -s "$GAME_PKGS_FILE" ] || { echo 0; return; }
-  top_win=$(dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -n 2)
+  top_win=$(dumpsys window </dev/null 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -n 2)
   [ -z "$top_win" ] && { echo 0; return; }
   while IFS= read -r pkg || [ -n "$pkg" ]; do
     pkg=$(printf '%s' "$pkg" | tr -d '\r')
@@ -108,15 +133,33 @@ while true; do
     apply_slow_charge_ma 0 >/dev/null 2>&1
   fi
 
+  cap=$(read_num /sys/class/power_supply/battery/capacity)
+  temp=$(read_num /sys/class/power_supply/battery/temp)
+
+  # P36b: 插线低电 ≤ 15% 强制防关机红线（保留 43℃ 紧急电池安全温控）
+  if [ "$cap" -gt 0 ] && [ "$cap" -le 15 ]; then
+    if [ "$THERMAL_GUARD" = "1" ] && [ "$temp" -ge 430 ]; then
+      be=$(resolve_charge_backend "$CHARGE_BACKEND" "limit"); pause_charging_with "$be"
+      [ "$PAUSED" = "0" ] && post_bypass_notify 1 "电池达到 43℃ 紧急温控暂停"; PAUSED=1; PAUSE_CAUSE="thermal"
+    else
+      [ "$BYPASS_FORCE" = "1" ] && atomic_set_conf_key "$CONF_FILE" "BYPASS_FORCE" "0"
+      if [ "$PAUSED" = "1" ] || [ "$(is_charge_paused_owned)" = "1" ]; then
+        resume_all_charging
+        post_bypass_notify 0 "电量仅 ${cap}%，触发防关机红线已放行充电"
+        PAUSED=0; PAUSE_CAUSE=""
+      fi
+    fi
+    sleep 10; continue
+  fi
+
   if [ "$BYPASS_FORCE" = "1" ]; then
     be=$(resolve_charge_backend "$CHARGE_BACKEND" "bypass")
     pause_charging_with "$be"
-    [ "$PAUSED" = "0" ] && post_bypass_notify 1 "已开启手动旁路直供 (${be})"
+    [ "$PAUSED" = "0" ] && post_bypass_notify 1 "$(format_pause_desc "$be" "手动停充")"
     PAUSED=1; PAUSE_CAUSE="force"; sleep 6; continue
   fi
 
   if [ "$OVERRIDE_FULL" = "1" ]; then
-    temp=$(read_num /sys/class/power_supply/battery/temp)
     if [ "$THERMAL_GUARD" = "1" ] && [ "$temp" -ge 430 ]; then
       be=$(resolve_charge_backend "$CHARGE_BACKEND" "limit"); pause_charging_with "$be"
       [ "$PAUSED" = "0" ] && post_bypass_notify 1 "电池达到 43℃ 紧急温控暂停"; PAUSED=1; PAUSE_CAUSE="thermal"
@@ -138,19 +181,19 @@ while true; do
     scr_on=$(is_screen_on)
     need_pause=0; new_reason=""; purpose="limit"; new_cause=""
     if [ "$GAME_BYPASS" = "1" ] && [ "$scr_on" = "1" ] && [ "$(is_game_foreground)" = "1" ]; then
-      need_pause=1; new_reason="前台游戏旁路已介入 (${cap}%)"; purpose="bypass"; new_cause="game"
+      need_pause=1; new_reason="前台游戏 (${cap}%)"; purpose="bypass"; new_cause="game"
     elif [ "$THERMAL_BYPASS_TEMP" -gt 0 ] 2>/dev/null && [ "$temp" -ge $((THERMAL_BYPASS_TEMP * 10)) ]; then
-      need_pause=1; new_reason="电池达到 ${THERMAL_BYPASS_TEMP}℃ 高温自动旁路"; purpose="bypass"; new_cause="tb"
+      need_pause=1; new_reason="电池达到 ${THERMAL_BYPASS_TEMP}℃ 高温保护"; purpose="bypass"; new_cause="tb"
     elif [ "$THERMAL_GUARD" = "1" ] && [ "$temp" -ge 420 ]; then
-      need_pause=1; new_reason="电池 ≥ 42℃ 高温停充保护"; new_cause="thermal"
+      need_pause=1; new_reason="电池 ≥ 42℃ 紧急高温"; new_cause="thermal"
     elif [ "$CHARGE_LIMIT" -gt 0 ] 2>/dev/null && [ "$cap" -ge "$CHARGE_LIMIT" ]; then
-      need_pause=1; new_reason="已达 ${CHARGE_LIMIT}% 充电上限停充保护"; new_cause="limit"
+      need_pause=1; new_reason="已达 ${CHARGE_LIMIT}% 充电上限"; new_cause="limit"
     fi
 
     if [ "$need_pause" = "1" ]; then
       be=$(resolve_charge_backend "$CHARGE_BACKEND" "$purpose")
       pause_charging_with "$be"
-      [ "$PAUSED" = "0" ] && post_bypass_notify 1 "$new_reason"
+      [ "$PAUSED" = "0" ] && post_bypass_notify 1 "$(format_pause_desc "$be" "$new_reason")"
       PAUSED=1; PAUSE_CAUSE="$new_cause"
     elif [ "$PAUSED" = "1" ]; then
       can_resume=1
@@ -167,10 +210,23 @@ while true; do
       if [ "$can_resume" = "1" ]; then
         resume_all_charging; post_bypass_notify 0 "保护条件已解除，恢复正常充电"; PAUSED=0; PAUSE_CAUSE=""
       else
-        pause_charging_with "$(resolve_charge_backend "$CHARGE_BACKEND" "limit")"
+        _kp="limit"; [ "$PAUSE_CAUSE" = "tb" ] && _kp="bypass"
+        pause_charging_with "$(resolve_charge_backend "$CHARGE_BACKEND" "$_kp")"
       fi
     fi
-    [ "$scr_on" = "0" ] && sleep 12 || sleep 6
+    near_thr=0
+    [ "$GAME_BYPASS" = "1" ] && [ "$scr_on" = "1" ] && near_thr=1
+    [ "$CHARGE_LIMIT" -gt 0 ] 2>/dev/null && [ "$cap" -ge $((CHARGE_LIMIT - 8)) ] && near_thr=1
+    [ "$THERMAL_BYPASS_TEMP" -gt 0 ] 2>/dev/null && [ "$temp" -ge $(( (THERMAL_BYPASS_TEMP - 2) * 10 )) ] && near_thr=1
+    [ "$THERMAL_GUARD" = "1" ] && [ "$temp" -ge 390 ] && near_thr=1
+    [ "$PAUSED" = "1" ] && [ "$PAUSE_CAUSE" != "limit" ] && near_thr=1
+    if [ "$PAUSED" = "1" ] && [ "$PAUSE_CAUSE" = "limit" ] && [ "$scr_on" = "0" ]; then
+      sleep 20
+    elif [ "$near_thr" = "1" ]; then
+      [ "$scr_on" = "0" ] && sleep 12 || sleep 6
+    else
+      [ "$scr_on" = "0" ] && sleep 30 || sleep 15
+    fi
   else
     if ! is_charge_test_locked; then
       [ "$PAUSED" = "1" ] || [ "$(is_charge_paused_owned)" = "1" ] && { resume_all_charging; PAUSED=0; PAUSE_CAUSE=""; }

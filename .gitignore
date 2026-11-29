@@ -19,3 +19,7 @@ custom_emoji/
 Thumbs.db
 *.tmp
 *~
+
+# Python
+__pycache__/
+*.pyc

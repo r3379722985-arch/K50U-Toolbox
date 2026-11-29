@@ -1,13 +1,20 @@
 #!/system/bin/sh
-# K50U (diting / SM8475 / qcom-battery) Charging & Sensor Library v3.4.6
+# K50U (diting / SM8475 / qcom-battery) Charging & Sensor Library v3.5.4
 
 read_num() {
-  if [ -r "$1" ]; then
-    val=$(cat "$1" 2>/dev/null | tr -dc '0-9-')
-    [ -n "$val" ] && echo "$val" || echo "0"
-  else
-    echo "0"
-  fi
+  _rn=""
+  [ -r "$1" ] && read -r _rn _ < "$1" 2>/dev/null
+  case "$_rn" in
+    ""|-|*[!0-9-]*|?*-*) echo "0" ;;
+    -0*)
+      _rn="${_rn#-}"
+      while [ "${_rn#0}" != "$_rn" ] && [ -n "${_rn#0}" ]; do _rn="${_rn#0}"; done
+      [ "$_rn" = "0" ] && echo "0" || echo "-$_rn" ;;
+    0?*)
+      while [ "${_rn#0}" != "$_rn" ] && [ -n "${_rn#0}" ]; do _rn="${_rn#0}"; done
+      echo "$_rn" ;;
+    *) echo "$_rn" ;;
+  esac
 }
 
 read_str() {
@@ -23,7 +30,7 @@ is_screen_on() {
     fi
   done
   [ "$found" = "1" ] && { echo 0; return 0; }
-  dumpsys display 2>/dev/null | grep -q "mScreenState=ON" && echo 1 || echo 0
+  dumpsys display </dev/null 2>/dev/null | grep -q "mScreenState=ON" && echo 1 || echo 0
 }
 
 is_cable_attached() {
@@ -172,24 +179,91 @@ is_charge_paused_owned() {
   echo 0
 }
 
+is_sysfs_node_writable() {
+  _wn="$1"
+  [ -f "$_wn" ] && [ -r "$_wn" ] || return 1
+  # P2-2: 使用 ls -lLd 解引用后检验拥有者写权限位，拒绝 0444 只读属性被 Root CAP_DAC_OVERRIDE 误判
+  case "$(ls -lLd "$_wn" 2>/dev/null)" in
+    -?w*) ;;
+    *) return 1 ;;
+  esac
+  # 再以当前原值做无损 try-write 回读验证，确保内核确实实现了 .store 回调
+  _wcur=$(read_str "$_wn")
+  [ -n "$_wcur" ] || return 1
+  printf '%s' "$_wcur" > "$_wn" 2>/dev/null || return 1
+  [ "$(read_str "$_wn")" = "$_wcur" ]
+}
+
 probe_slow_charge_node() {
+  _scache="/data/adb/apple_k50u_toolbox/.slow_node_cache"
+  _sbid=$(read_str /proc/sys/kernel/random/boot_id)
+  if [ -n "$_sbid" ] && [ -f "$_scache" ]; then
+    IFS='|' read -r _cbid _cnode < "$_scache" 2>/dev/null
+    if [ "$_cbid" = "$_sbid" ]; then
+      if [ "$_cnode" = "NONE" ]; then echo ""; return 0; fi
+      if [ -f "$_cnode" ]; then echo "$_cnode"; return 0; fi
+    fi
+  fi
+  _found=""
   for n in /sys/class/qcom-battery/constant_charge_current_max /sys/class/power_supply/battery/constant_charge_current_max /sys/class/power_supply/battery/constant_charge_current /sys/class/qcom-battery/input_current_limit /sys/class/power_supply/usb/current_max; do
-    [ -f "$n" ] && [ -w "$n" ] && { echo "$n"; return 0; }
+    if is_sysfs_node_writable "$n"; then _found="$n"; break; fi
   done
-  echo ""
+  if [ -n "$_sbid" ]; then
+    mkdir -p "${_scache%/*}" 2>/dev/null
+    printf '%s|%s\n' "$_sbid" "${_found:-NONE}" > "${_scache}.tmp.$$" 2>/dev/null && mv -f "${_scache}.tmp.$$" "$_scache" 2>/dev/null || rm -f "${_scache}.tmp.$$" 2>/dev/null
+  fi
+  echo "$_found"
 }
 
 apply_slow_charge_ma() {
-  ma="$1"; node=$(probe_slow_charge_node); [ -n "$node" ] || return 1
+  ma="$1"
   orig="/data/adb/apple_k50u_toolbox/.orig_charge_limit"
   if [ "$ma" -gt 0 ] 2>/dev/null; then
+    node=$(probe_slow_charge_node); [ -n "$node" ] || return 1
     cur=$(read_num "$node")
-    [ ! -f "$orig" ] && [ "$cur" -gt 0 ] && echo "${node}|${cur}" > "$orig"
-    [ "$cur" -gt 100000 ] && target=$((ma * 1000)) || target="$ma"
-    write_node_idempotent "$node" "$target"
+    _saved_u=""
+    _ref_v="$cur"
+    if [ -f "$orig" ]; then
+      IFS='|' read -r _on _ov _ou < "$orig" 2>/dev/null
+      case "$_ov" in ''|*[!0-9]*) _ov=0 ;; esac
+      [ "$_ov" -gt "$_ref_v" ] 2>/dev/null && _ref_v="$_ov"
+      _saved_u="$_ou"
+    fi
+    # P2-3: 仅依据节点原值量级与已存单位判定 uA/mA（删除恒为真的 battery/voltage_now 死代码）
+    if [ "$_saved_u" = "mA" ]; then
+      unit="mA"
+    elif [ "$_saved_u" = "uA" ]; then
+      unit="uA"
+    elif [ "$_ref_v" -gt 100000 ]; then
+      unit="uA"
+    elif [ "$_ref_v" -gt 0 ] && [ "$_ref_v" -le 20000 ]; then
+      unit="mA"
+    else
+      unit="uA"
+    fi
+    [ "$unit" = "uA" ] && target=$((ma * 1000)) || target="$ma"
+    _created_orig=0
+    if [ ! -f "$orig" ]; then
+      mkdir -p "${orig%/*}" 2>/dev/null
+      printf '%s|%s|%s\n' "$node" "$cur" "$unit" > "$orig" 2>/dev/null && _created_orig=1
+    fi
+    if write_node_idempotent "$node" "$target"; then
+      return 0
+    else
+      [ "$_created_orig" = "1" ] && rm -f "$orig" 2>/dev/null
+      return 1
+    fi
   elif [ -f "$orig" ]; then
-    while IFS='|' read -r nd vl; do [ -f "$nd" ] && [ -n "$vl" ] && write_node_idempotent "$nd" "$vl"; done < "$orig"
-    rm -f "$orig"
+    _rfail=0
+    while IFS='|' read -r nd vl _ou; do
+      if [ -f "$nd" ] && [ -n "$vl" ]; then
+        write_node_idempotent "$nd" "$vl" || _rfail=1
+      fi
+    done < "$orig"
+    [ "$_rfail" -eq 0 ] && rm -f "$orig" 2>/dev/null
+    return "$_rfail"
+  else
+    return 0
   fi
 }
 

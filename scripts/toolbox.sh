@@ -111,6 +111,7 @@ CUSTOM_HOSTS_FILE="$CONF_DIR/custom_hosts"
 DISABLED_PKGS_FILE="$CONF_DIR/disabled_pkgs.list"
 BOOTFIX_TASKS="$CONF_DIR/bootfix_tasks.conf"
 BOOTFIX_LOG="$CONF_DIR/bootfix.log"
+PERSIST_GXML="$CONF_DIR/google.xml"
 GAME_PKGS_FILE="$CONF_DIR/game_pkgs.list"
 ART_PKGS_FILE="$CONF_DIR/art_pkgs.list"
 BACKUP_CONF_FILE="$CONF_DIR/config.backup.conf"
@@ -222,11 +223,17 @@ apply_charge_policy_now() {
   else
     apply_slow_charge_ma 0 >/dev/null 2>&1
   fi
+  cap=$(read_num /sys/class/power_supply/battery/capacity)
+  temp=$(read_num /sys/class/power_supply/battery/temp)
+  if [ "$cap" -gt 0 ] && [ "$cap" -le 15 ]; then
+    if [ "$THERMAL_GUARD" = "1" ] && [ "$temp" -ge 430 ]; then
+      pause_charging_with "$(resolve_charge_backend "$CHARGE_BACKEND" "limit")"; return $?
+    fi
+    resume_all_charging; return 0
+  fi
   [ "$BYPASS_FORCE" = "1" ] && { pause_charging_with "$(resolve_charge_backend "$CHARGE_BACKEND" "bypass")"; return $?; }
   [ "$OVERRIDE_FULL" = "1" ] && { resume_all_charging; return 0; }
   if [ "$CHARGE_LIMIT" -gt 0 ] 2>/dev/null || [ "$THERMAL_GUARD" = "1" ] || [ "$THERMAL_BYPASS_TEMP" -gt 0 ] 2>/dev/null; then
-    cap=$(read_num /sys/class/power_supply/battery/capacity)
-    temp=$(read_num /sys/class/power_supply/battery/temp)
     need_pause=0; purpose="limit"
     if [ "$THERMAL_BYPASS_TEMP" -gt 0 ] 2>/dev/null && [ "$temp" -ge $((THERMAL_BYPASS_TEMP * 10)) ]; then
       need_pause=1; purpose="bypass"
@@ -243,7 +250,7 @@ apply_charge_policy_now() {
 cmd_run_bootfix() {
   [ -f "$BOOTFIX_TASKS" ] || { echo "未找到开机自愈任务文件 ($BOOTFIX_TASKS)"; return 0; }
   ts=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)
-  echo "[$ts] ===== v3.4.6 BootFix 开始 =====" >> "$BOOTFIX_LOG"
+  echo "[$ts] ===== v3.5.4 BootFix 开始 =====" >> "$BOOTFIX_LOG"
   tot=0; ok=0; err=0
   while IFS= read -r raw || [ -n "$raw" ]; do
     trimmed=$(printf '%s' "$raw" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
@@ -312,13 +319,24 @@ apply_telemetry_kill() {
 }
 
 apply_gms_doze() {
-  pm path com.google.android.gms >/dev/null 2>&1 || return 0
   if [ "$1" = "1" ]; then
-    dumpsys deviceidle whitelist -com.google.android.gms >/dev/null 2>&1
-    cmd appops set com.google.android.gms RUN_ANY_IN_BACKGROUND ignore >/dev/null 2>&1 || true
+    if [ -n "$MODDIR" ] && [ "$MODDIR" != "/" ] && [ -f "$PERSIST_GXML" ]; then
+      mkdir -p "$MODDIR/system/product/etc/sysconfig"
+      cp -f "$PERSIST_GXML" "$MODDIR/system/product/etc/sysconfig/google.xml" 2>/dev/null
+      chmod 0644 "$MODDIR/system/product/etc/sysconfig/google.xml" 2>/dev/null
+      chcon u:object_r:system_file:s0 "$MODDIR/system/product/etc/sysconfig/google.xml" 2>/dev/null
+    fi
+    pm path com.google.android.gms </dev/null >/dev/null 2>&1 || return 0
+    dumpsys deviceidle whitelist -com.google.android.gms </dev/null >/dev/null 2>&1
+    cmd appops set com.google.android.gms RUN_ANY_IN_BACKGROUND ignore </dev/null >/dev/null 2>&1 || true
   else
-    dumpsys deviceidle whitelist +com.google.android.gms >/dev/null 2>&1
-    cmd appops set com.google.android.gms RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1 || true
+    if [ -n "$MODDIR" ] && [ "$MODDIR" != "/" ]; then
+      rm -f "$MODDIR/system/product/etc/sysconfig/google.xml" 2>/dev/null
+      rmdir "$MODDIR/system/product/etc/sysconfig" 2>/dev/null || true
+    fi
+    pm path com.google.android.gms </dev/null >/dev/null 2>&1 || return 0
+    dumpsys deviceidle whitelist +com.google.android.gms </dev/null >/dev/null 2>&1
+    cmd appops set com.google.android.gms RUN_ANY_IN_BACKGROUND allow </dev/null >/dev/null 2>&1 || true
   fi
 }
 
@@ -358,17 +376,17 @@ count_ksu_modules() {
 
 apply_refresh() {
   case "$1" in
-    120) settings put system user_refresh_rate 120 2>/dev/null; settings put system min_refresh_rate 120 2>/dev/null; settings put system peak_refresh_rate 120 2>/dev/null; settings put system miui_refresh_rate 120 2>/dev/null ;;
-    60) settings put system user_refresh_rate 60 2>/dev/null; settings put system min_refresh_rate 60 2>/dev/null; settings put system peak_refresh_rate 60 2>/dev/null; settings put system miui_refresh_rate 60 2>/dev/null ;;
-    auto) settings delete system min_refresh_rate 2>/dev/null; settings delete system peak_refresh_rate 2>/dev/null; settings put system user_refresh_rate 120 2>/dev/null; settings put system miui_refresh_rate 120 2>/dev/null ;;
+    120) settings put system user_refresh_rate 120 </dev/null 2>/dev/null; settings put system min_refresh_rate 120 </dev/null 2>/dev/null; settings put system peak_refresh_rate 120 </dev/null 2>/dev/null; settings put system miui_refresh_rate 120 </dev/null 2>/dev/null ;;
+    60) settings put system user_refresh_rate 60 </dev/null 2>/dev/null; settings put system min_refresh_rate 60 </dev/null 2>/dev/null; settings put system peak_refresh_rate 60 </dev/null 2>/dev/null; settings put system miui_refresh_rate 60 </dev/null 2>/dev/null ;;
+    auto) settings delete system min_refresh_rate </dev/null 2>/dev/null; settings delete system peak_refresh_rate </dev/null 2>/dev/null; settings put system user_refresh_rate 120 </dev/null 2>/dev/null; settings put system miui_refresh_rate 120 </dev/null 2>/dev/null ;;
   esac
 }
 
 apply_anim() {
   [ "$1" = "keep" ] && return 0
-  settings put global window_animation_scale "$1" 2>/dev/null
-  settings put global transition_animation_scale "$1" 2>/dev/null
-  settings put global animator_duration_scale "$1" 2>/dev/null
+  settings put global window_animation_scale "$1" </dev/null 2>/dev/null
+  settings put global transition_animation_scale "$1" </dev/null 2>/dev/null
+  settings put global animator_duration_scale "$1" </dev/null 2>/dev/null
 }
 
 backup_vibrate_if_needed() {
@@ -500,18 +518,19 @@ apply_wifi_nosleep() {
 
 apply_dns_mode() {
   case "$1" in
-    off) settings put global private_dns_mode off 2>/dev/null ;;
-    alidns) settings put global private_dns_mode hostname 2>/dev/null; settings put global private_dns_specifier dns.alidns.com 2>/dev/null ;;
-    dnspod) settings put global private_dns_mode hostname 2>/dev/null; settings put global private_dns_specifier dot.pub 2>/dev/null ;;
-    google) settings put global private_dns_mode hostname 2>/dev/null; settings put global private_dns_specifier dns.google 2>/dev/null ;;
+    keep) settings put global private_dns_mode opportunistic </dev/null 2>/dev/null; settings delete global private_dns_specifier </dev/null 2>/dev/null ;;
+    off) settings put global private_dns_mode off </dev/null 2>/dev/null ;;
+    alidns) settings put global private_dns_mode hostname </dev/null 2>/dev/null; settings put global private_dns_specifier dns.alidns.com </dev/null 2>/dev/null ;;
+    dnspod) settings put global private_dns_mode hostname </dev/null 2>/dev/null; settings put global private_dns_specifier dot.pub </dev/null 2>/dev/null ;;
+    google) settings put global private_dns_mode hostname </dev/null 2>/dev/null; settings put global private_dns_specifier dns.google </dev/null 2>/dev/null ;;
   esac
 }
 
 apply_doze_mode() {
   case "$1" in
-    keep) settings delete global device_idle_constants 2>/dev/null ;;
-    light) settings put global device_idle_constants "inactive_to=180000,sensing_to=0,locating_to=0,motion_inactive_to=60000" 2>/dev/null ;;
-    deep) settings put global device_idle_constants "inactive_to=60000,sensing_to=0,locating_to=0,motion_inactive_to=30000,idle_after_inactive_to=0" 2>/dev/null ;;
+    keep) settings delete global device_idle_constants </dev/null 2>/dev/null ;;
+    light) settings put global device_idle_constants "inactive_to=180000,sensing_to=0,locating_to=0,motion_inactive_to=60000" </dev/null 2>/dev/null ;;
+    deep) settings put global device_idle_constants "inactive_to=60000,sensing_to=0,locating_to=0,motion_inactive_to=30000,idle_after_inactive_to=0" </dev/null 2>/dev/null ;;
   esac
 }
 
@@ -543,7 +562,7 @@ sync_sound_mount() {
     chmod 0644 "$MODDIR/system/product/media/audio/ui"/*.ogg 2>/dev/null
     chcon -R u:object_r:system_file:s0 "$MODDIR/system" 2>/dev/null
   else
-    rm -rf "$MODDIR/system/product/media/audio/ui" 2>/dev/null
+    [ -n "$MODDIR" ] && [ "$MODDIR" != "/" ] && [ -d "$MODDIR/system/product/media/audio/ui" ] && rm -rf "$MODDIR/system/product/media/audio/ui" 2>/dev/null
   fi
 }
 
@@ -587,7 +606,7 @@ eval_health_dot() {
     else
       bm1=$(md5sum /product/media/bootanimation.zip 2>/dev/null | awk '{print $1}')
       bm2=$(md5sum "$MODDIR/system/product/media/bootanimation.zip" 2>/dev/null | awk '{print $1}')
-      [ -z "$bm1" ] || [ "$bm1" != "$bm2" ] && { health_dot="warn"; health_msg="开机动画待重启/异常"; }
+      if [ -n "$bm1" ] && [ -n "$bm2" ] && [ "$bm1" != "$bm2" ]; then health_dot="warn"; health_msg="开机动画待重启/异常"; fi
     fi
   fi
   if [ "$health_dot" = "ok" ] && [ "$IOS_SOUND" = "1" ] && [ -f "$MODDIR/system/product/media/audio/ui/Lock.ogg" ]; then
@@ -596,7 +615,7 @@ eval_health_dot() {
     else
       sm1=$(md5sum /product/media/audio/ui/Lock.ogg 2>/dev/null | awk '{print $1}')
       sm2=$(md5sum "$MODDIR/system/product/media/audio/ui/Lock.ogg" 2>/dev/null | awk '{print $1}')
-      [ -z "$sm1" ] || [ "$sm1" != "$sm2" ] && { health_dot="warn"; health_msg="音效待重启/异常"; }
+      if [ -n "$sm1" ] && [ -n "$sm2" ] && [ "$sm1" != "$sm2" ]; then health_dot="warn"; health_msg="音效待重启/异常"; fi
     fi
   fi
   printf '%s\n%s\n%s\n' "$_sig" "$health_dot" "$health_msg" > "${_hcache}.tmp.$$" 2>/dev/null && mv -f "${_hcache}.tmp.$$" "$_hcache" 2>/dev/null || rm -f "${_hcache}.tmp.$$" 2>/dev/null
@@ -686,8 +705,13 @@ cmd_status() {
   game_cnt=$(count_nonempty_lines "$GAME_PKGS_FILE")
   art_cnt=$(count_nonempty_lines "$ART_PKGS_FILE")
   set -- $(count_ksu_modules); ksu_mod_total="${1:-0}"; ksu_mod_enabled="${2:-0}"
+  daemon_alive=0
+  if [ -f "$CONF_DIR/daemon.pid" ]; then
+    _sdp=$(cat "$CONF_DIR/daemon.pid" 2>/dev/null | tr -dc '0-9')
+    [ -n "$_sdp" ] && kill -0 "$_sdp" 2>/dev/null && tr '\0' ' ' < "/proc/$_sdp/cmdline" 2>/dev/null | grep -q "apple_k50u_toolbox/service.sh" && daemon_alive=1
+  fi
 
-  printf '{"model":"%s","android":"%s","hyperos":"%s","kernel":"%s","visual_rel":"%s","bat_level":%s,"bat_temp":%s,"bat_curr":%s,"bat_volt":%s,"bat_cycles":%s,"bat_health_est":%s,"bat_node_pct":%s,"bat_health_src":"%s","bat_status":"%s","real_type":"%s","cable_attached":%s,"charge_paused_hw":%s,"charge_node":"%s","charge_backends":"%s","charge_backend":"%s","slow_supported":%s,"slow_charge_ma":%s,"mem_total":%s,"mem_avail":%s,"zram_swaps":%s,"bootanim_enable":%s,"bootanim_mounted":%s,"gxml_mounted":%s,"legacy_boot_conflict":"%s","frosty_active":%s,"yh_hosts_active":%s,"selinux_ok":%s,"health_dot":"%s","health_msg":"%s","tcp_cur":"%s","tcp_avail":"%s","io_cur":"%s","io_avail":"%s","custom_sound_cnt":%s,"custom_emoji_ready":%s,"hosts_conflict":"%s","hosts_rules":%s,"gms_installed":%s,"ksu_mod_total":%s,"ksu_mod_enabled":%s,"bootfix_enable":%s,"bootfix_count":%s,"game_cnt":%s,"art_cnt":%s,"charge_limit":%s,"thermal_guard":%s,"thermal_bypass_temp":%s,"game_bypass":%s,"bypass_force":%s,"bypass_notify":%s,"override_full":%s,"action_mode":"%s","low_bat_guard":%s,"refresh_mode":"%s","anim_scale":"%s","haptic_mode":"%s","ios_sound":%s,"custom_emoji":%s,"hyper_blur":%s,"tcp_cc":"%s","tcp_tune":%s,"io_sched":"%s","wifi_nosleep":%s,"dns_mode":"%s","doze_mode":"%s","logd_silence":%s,"wq_power_eff":%s,"telemetry_kill":%s,"gms_doze":%s,"adblock_hosts":%s}\n' \
+  printf '{"model":"%s","android":"%s","hyperos":"%s","kernel":"%s","visual_rel":"%s","bat_level":%s,"bat_temp":%s,"bat_curr":%s,"bat_volt":%s,"bat_cycles":%s,"bat_health_est":%s,"bat_node_pct":%s,"bat_health_src":"%s","bat_status":"%s","real_type":"%s","cable_attached":%s,"charge_paused_hw":%s,"charge_node":"%s","charge_backends":"%s","charge_backend":"%s","slow_supported":%s,"slow_charge_ma":%s,"mem_total":%s,"mem_avail":%s,"zram_swaps":%s,"bootanim_enable":%s,"bootanim_mounted":%s,"gxml_mounted":%s,"legacy_boot_conflict":"%s","frosty_active":%s,"yh_hosts_active":%s,"selinux_ok":%s,"health_dot":"%s","health_msg":"%s","tcp_cur":"%s","tcp_avail":"%s","io_cur":"%s","io_avail":"%s","custom_sound_cnt":%s,"custom_emoji_ready":%s,"hosts_conflict":"%s","hosts_rules":%s,"gms_installed":%s,"ksu_mod_total":%s,"ksu_mod_enabled":%s,"bootfix_enable":%s,"bootfix_count":%s,"game_cnt":%s,"art_cnt":%s,"charge_limit":%s,"thermal_guard":%s,"thermal_bypass_temp":%s,"game_bypass":%s,"bypass_force":%s,"bypass_notify":%s,"override_full":%s,"action_mode":"%s","low_bat_guard":%s,"refresh_mode":"%s","anim_scale":"%s","haptic_mode":"%s","ios_sound":%s,"custom_emoji":%s,"hyper_blur":%s,"tcp_cc":"%s","tcp_tune":%s,"io_sched":"%s","wifi_nosleep":%s,"dns_mode":"%s","doze_mode":"%s","logd_silence":%s,"wq_power_eff":%s,"telemetry_kill":%s,"gms_doze":%s,"adblock_hosts":%s,"daemon_alive":%s}\n' \
     "$(json_escape "$model")" "$(json_escape "$android_ver")" "$(json_escape "$hyper_ver")" "$(json_escape "$kernel_ver")" "$(json_escape "$visual_rel")" \
     "$bat_level" "$bat_temp" "$bat_curr" "$bat_volt" "$bat_cycles" "$bat_health_est" "$bat_node_pct" "$(json_escape "$bat_health_src")" "$(json_escape "$bat_status")" "$(json_escape "$real_type")" \
     "$cable_attached" "$charge_paused_hw" "$(json_escape "$active_backend")" "$(json_escape "$charge_backends")" "$(json_escape "$CHARGE_BACKEND")" "$slow_supported" "$(safe_int "$SLOW_CHARGE_MA")" \
@@ -698,7 +722,27 @@ cmd_status() {
     "$ksu_mod_total" "$ksu_mod_enabled" "$(safe_int "$BOOTFIX_ENABLE")" "$bootfix_count" "$game_cnt" "$art_cnt" \
     "$(safe_int "$CHARGE_LIMIT")" "$(safe_int "$THERMAL_GUARD")" "$(safe_int "$THERMAL_BYPASS_TEMP")" "$(safe_int "$GAME_BYPASS")" "$(safe_int "$BYPASS_FORCE")" "$(safe_int "$BYPASS_NOTIFY")" "$(safe_int "$OVERRIDE_FULL")" \
     "$(json_escape "$ACTION_MODE")" "$(safe_int "$LOW_BAT_GUARD")" "$(json_escape "$REFRESH_MODE")" "$(json_escape "$ANIM_SCALE")" "$(json_escape "$HAPTIC_MODE")" "$(safe_int "$IOS_SOUND")" "$(safe_int "$CUSTOM_EMOJI")" "$(safe_int "$HYPER_BLUR")" \
-    "$(json_escape "$TCP_CC")" "$(safe_int "$TCP_TUNE")" "$(json_escape "$IO_SCHED")" "$(safe_int "$WIFI_NOSLEEP")" "$(json_escape "$DNS_MODE")" "$(json_escape "$DOZE_MODE")" "$(safe_int "$LOGD_SILENCE")" "$(safe_int "$WQ_POWER_EFF")" "$(safe_int "$TELEMETRY_KILL")" "$(safe_int "$GMS_DOZE")" "$(safe_int "$ADBLOCK_HOSTS")"
+    "$(json_escape "$TCP_CC")" "$(safe_int "$TCP_TUNE")" "$(json_escape "$IO_SCHED")" "$(safe_int "$WIFI_NOSLEEP")" "$(json_escape "$DNS_MODE")" "$(json_escape "$DOZE_MODE")" "$(safe_int "$LOGD_SILENCE")" "$(safe_int "$WQ_POWER_EFF")" "$(safe_int "$TELEMETRY_KILL")" "$(safe_int "$GMS_DOZE")" "$(safe_int "$ADBLOCK_HOSTS")" "$daemon_alive"
+}
+
+daemon_health_line() {
+  _dp=""
+  [ -f "$CONF_DIR/daemon.pid" ] && _dp=$(cat "$CONF_DIR/daemon.pid" 2>/dev/null | tr -dc '0-9')
+  if [ -n "$_dp" ] && kill -0 "$_dp" 2>/dev/null && tr '\0' ' ' < "/proc/$_dp/cmdline" 2>/dev/null | grep -q "apple_k50u_toolbox/service.sh"; then
+    _rss=$(awk '/^VmRSS:/ {printf "%.1f", $2/1024}' "/proc/$_dp/status" 2>/dev/null)
+    echo "PID ${_dp} (RSS ${_rss:-?} MB)"
+  else
+    echo "未检测到活跃守护进程"
+  fi
+}
+
+read_miui_chg_setting() {
+  _mk="$1"; _mres=""
+  for _mns in system secure global; do
+    _mv=$(settings get "$_mns" "$_mk" </dev/null 2>/dev/null | tr -d '\r\n')
+    if [ -n "$_mv" ] && [ "$_mv" != "null" ]; then _mres="$_mv"; break; fi
+  done
+  echo "${_mres:-unset}"
 }
 
 cmd_summary() {
@@ -709,6 +753,7 @@ cmd_summary() {
   echo "电量: ${cap}% ($(read_str /sys/class/power_supply/battery/status)) | 温度: ${temp_c}°C | 可用运存: ${ma} MB (0 ZRAM)"
   echo "物理插线: $(is_cable_attached) | 硬件停充: $(is_charge_paused_hw) | 后端: ${CHARGE_BACKEND}->$(resolve_charge_backend "$CHARGE_BACKEND" limit)"
   echo "上限: ${CHARGE_LIMIT}% | 高温旁路: ${THERMAL_BYPASS_TEMP}°C | 游戏旁路: ${GAME_BYPASS} | 临时充满: ${OVERRIDE_FULL}"
+  echo "守护进程: $(daemon_health_line)"
 }
 
 cmd_ram_boost() {
@@ -793,18 +838,19 @@ cmd_save_pkg_list() {
 }
 
 cmd_apply_profile() {
-  init_conf; note=""; is_module_active "Frosty" && note="（已自动避让 Frosty）"
+  init_conf; _prev_ref="$REFRESH_MODE"; note=""; is_module_active "Frosty" && note="（已自动避让 Frosty）"
   [ "$HAPTIC_MODE" = "off" ] && note="${note}（保留全关震动）"
   case "$1" in
-    daily) CHARGE_LIMIT=80; THERMAL_BYPASS_TEMP=38; GAME_BYPASS=0; LOW_BAT_GUARD=1; REFRESH_MODE=keep
+    daily) CHARGE_LIMIT=80; THERMAL_BYPASS_TEMP=38; GAME_BYPASS=0; BYPASS_FORCE=0; OVERRIDE_FULL=0; LOW_BAT_GUARD=1; REFRESH_MODE=keep
       [ "$HAPTIC_MODE" != "off" ] && { apply_haptic crisp && HAPTIC_MODE=crisp; }
       save_conf; apply_charge_policy_now
+      case "$_prev_ref" in 60|120) apply_refresh auto ;; esac
       echo "✅ 已切【日常均衡】：80%上限+38℃旁路+低电护航${note}" ;;
-    powersave) CHARGE_LIMIT=80; THERMAL_BYPASS_TEMP=38; GAME_BYPASS=0; LOW_BAT_GUARD=1; REFRESH_MODE=60
+    powersave) CHARGE_LIMIT=80; THERMAL_BYPASS_TEMP=38; GAME_BYPASS=0; BYPASS_FORCE=0; OVERRIDE_FULL=0; LOW_BAT_GUARD=1; REFRESH_MODE=60
       [ "$HAPTIC_MODE" != "off" ] && { apply_haptic soft && HAPTIC_MODE=soft; }
       save_conf; apply_charge_policy_now; apply_refresh 60; cmd_ram_boost >/dev/null 2>&1
       echo "✅ 已切【极致省电】：60Hz+80%上限+低电护航+物理运存整理${note}" ;;
-    gaming) THERMAL_BYPASS_TEMP=38; GAME_BYPASS=1; REFRESH_MODE=120
+    gaming) THERMAL_BYPASS_TEMP=38; GAME_BYPASS=1; OVERRIDE_FULL=0; REFRESH_MODE=120
       [ "$HAPTIC_MODE" != "off" ] && { apply_haptic strong && HAPTIC_MODE=strong; }
       save_conf; apply_charge_policy_now; apply_refresh 120; cmd_ram_boost >/dev/null 2>&1
       echo "✅ 已切【游戏直供】：120Hz+38℃高温旁路+游戏旁路+清运存${note}" ;;
@@ -827,10 +873,19 @@ cmd_snapshot_env() {
     done
     echo "--- 第三方应用 ---"; pm list packages -3 2>/dev/null | sed 's/^package://' | sort
   } > "$out_file" 2>&1
+  bundle_file="${out_dir}/k50u_toolbox_bundle.tar.gz"
+  _bfiles=""
+  for _bf in config.conf game_pkgs.list art_pkgs.list; do
+    [ -f "$CONF_DIR/$_bf" ] && _bfiles="${_bfiles} $_bf"
+  done
+  if [ -n "$_bfiles" ]; then
+    (cd "$CONF_DIR" && tar -czf "${bundle_file}.tmp.$$" $_bfiles 2>/dev/null) && mv -f "${bundle_file}.tmp.$$" "$bundle_file" 2>/dev/null && chmod 0664 "$bundle_file" 2>/dev/null || rm -f "${bundle_file}.tmp.$$" 2>/dev/null
+  fi
   if [ -s "$out_file" ]; then
     chmod 0664 "$out_file" 2>/dev/null
     echo "✅ 环境快照与配置备份完成！"
     echo "📄 快照：${out_file} ($(ls -lh "$out_file" 2>/dev/null | awk '{print $5}'))"
+    [ -s "$bundle_file" ] && echo "📦 跨刷机便携包：${bundle_file}（含配置+游戏/ART名单，不含可执行任务）"
   else
     echo "❌ 写入失败 (${out_dir})"
   fi
@@ -842,10 +897,95 @@ cmd_restore_cfg() {
     init_conf
     apply_charge_policy_now
     if [ "$HAPTIC_MODE" != "keep" ] || [ -f "$VIB_BACKUP_FILE" ]; then apply_haptic "$HAPTIC_MODE" || echo "⚠️ 震动策略重放失败，已保留原快照"; fi
-    echo "✅ 已恢复配置并重新应用控充与震动策略，刷新界面即可查看。"
-  else
-    echo "⚠️ 暂无备份，请先点「环境清单快照」。"
+    echo "✅ 已从本机快照恢复配置并重新应用控充与震动策略。"
+    return 0
   fi
+  _bfound=""
+  for _bd in "/storage/emulated/0/Download" "/data/media/0/Download" "/data/local/tmp"; do
+    [ -s "${_bd}/k50u_toolbox_bundle.tar.gz" ] && { _bfound="${_bd}/k50u_toolbox_bundle.tar.gz"; break; }
+  done
+  if [ -n "$_bfound" ]; then
+    _stmp="$CONF_DIR/.bundle_import.$$"
+    mkdir -p "$_stmp" 2>/dev/null
+    _listf="$_stmp/.tarlist"
+    tar -tzf "$_bfound" > "$_listf" 2>/dev/null
+    _bad=0; _ecnt=0
+    while IFS= read -r _ent || [ -n "$_ent" ]; do
+      _ecnt=$((_ecnt + 1))
+      case "$_ent" in
+        config.conf|./config.conf|game_pkgs.list|./game_pkgs.list|art_pkgs.list|./art_pkgs.list) ;;
+        *) _bad=1; break ;;
+      esac
+    done < "$_listf"
+    rm -f "$_listf" 2>/dev/null
+    if [ "$_bad" = "1" ] || [ "$_ecnt" -eq 0 ]; then
+      rm -rf "$_stmp" 2>/dev/null
+      echo "❌ 便携包校验失败（含未授权或异常条目），已拒绝导入。" >&2; return 1
+    fi
+    if tar -xzf "$_bfound" -C "$_stmp" 2>/dev/null && [ -f "$_stmp/config.conf" ] && [ ! -L "$_stmp/config.conf" ]; then
+      tr -d '\r' < "$_stmp/config.conf" | grep -E '^(BOOTANIM_ENABLE|CHARGE_LIMIT|CHARGE_BACKEND|THERMAL_GUARD|THERMAL_BYPASS_TEMP|GAME_BYPASS|BYPASS_FORCE|BYPASS_NOTIFY|SLOW_CHARGE_MA|OVERRIDE_FULL|ACTION_MODE|LOW_BAT_GUARD|BOOTFIX_ENABLE|REFRESH_MODE|ANIM_SCALE|HAPTIC_MODE|IOS_SOUND|CUSTOM_EMOJI|HYPER_BLUR|TCP_CC|TCP_TUNE|IO_SCHED|WIFI_NOSLEEP|DNS_MODE|DOZE_MODE|LOGD_SILENCE|WQ_POWER_EFF|TELEMETRY_KILL|GMS_DOZE|ADBLOCK_HOSTS)=[A-Za-z0-9._-]+$' > "$_stmp/config.clean" 2>/dev/null
+      if [ ! -s "$_stmp/config.clean" ]; then
+        rm -rf "$_stmp" 2>/dev/null
+        echo "❌ 便携包配置格式异常，已拒绝导入。" >&2; return 1
+      fi
+      mv -f "$_stmp/config.clean" "$CONF_FILE" 2>/dev/null
+      for _bf in game_pkgs.list art_pkgs.list; do
+        if [ -f "$_stmp/$_bf" ] && [ ! -L "$_stmp/$_bf" ]; then
+          tr -d '\r' < "$_stmp/$_bf" | grep -E '^[a-zA-Z0-9._-]+$' > "$CONF_DIR/$_bf" 2>/dev/null
+        fi
+      done
+      rm -rf "$_stmp" 2>/dev/null
+      init_conf
+      apply_charge_policy_now
+      if [ "$HAPTIC_MODE" != "keep" ] || [ -f "$VIB_BACKUP_FILE" ]; then apply_haptic "$HAPTIC_MODE" || echo "⚠️ 震动策略重放失败，已保留原快照"; fi
+      echo "✅ 已通过白名单安全清洗并从便携包导入配置与名单（${_bfound}）。"
+      return 0
+    fi
+    rm -rf "$_stmp" 2>/dev/null
+    echo "❌ 便携包解压失败：${_bfound}" >&2; return 1
+  fi
+  echo "⚠️ 暂无备份，请先点「环境清单快照」（可同步生成跨双清便携包）。"
+}
+
+cmd_restore_all() {
+  init_conf
+  _notes=""
+  apply_slow_charge_ma 0 >/dev/null 2>&1
+  resume_all_charging
+  if [ -s "$VIB_BACKUP_FILE" ]; then
+    apply_haptic keep || _notes="${_notes}\n  ⚠️ 震动快照还原未完全成功，已保留原备份文件"
+  fi
+  [ "$REFRESH_MODE" != "keep" ] && apply_refresh auto
+  [ "$ANIM_SCALE" != "keep" ] && apply_anim 1.0
+  [ "$WIFI_NOSLEEP" = "1" ] && apply_wifi_nosleep 0
+  [ "$DNS_MODE" != "keep" ] && apply_dns_mode keep
+  [ "$TCP_TUNE" = "1" ] && apply_tcp_tune 0
+  if [ "$TELEMETRY_KILL" = "1" ] || [ -f "$DISABLED_PKGS_FILE" ]; then
+    apply_telemetry_kill 0
+  fi
+  if ! is_module_active "Frosty"; then
+    [ "$GMS_DOZE" = "1" ] && apply_gms_doze 0
+    [ "$DOZE_MODE" != "keep" ] && apply_doze_mode keep
+    [ "$LOGD_SILENCE" = "1" ] && apply_logd_silence 0
+    [ "$WQ_POWER_EFF" = "1" ] && apply_wq_eff 0
+  fi
+  if [ -n "$MODDIR" ] && [ "$MODDIR" != "/" ]; then
+    rm -f "$MODDIR/system/etc/hosts" "$MODDIR/system.prop" "$MODDIR/system/product/etc/sysconfig/google.xml" 2>/dev/null
+    rmdir "$MODDIR/system/etc" "$MODDIR/system/product/etc/sysconfig" 2>/dev/null || true
+  fi
+
+  CHARGE_LIMIT=0; CHARGE_BACKEND=auto; THERMAL_GUARD=0; THERMAL_BYPASS_TEMP=0
+  GAME_BYPASS=0; BYPASS_FORCE=0; BYPASS_NOTIFY=0; SLOW_CHARGE_MA=0
+  OVERRIDE_FULL=0; LOW_BAT_GUARD=0; REFRESH_MODE=keep; ANIM_SCALE=keep
+  [ ! -s "$VIB_BACKUP_FILE" ] && HAPTIC_MODE=keep
+  HYPER_BLUR=0; TCP_CC=keep; TCP_TUNE=0; IO_SCHED=keep; WIFI_NOSLEEP=0
+  DNS_MODE=keep; DOZE_MODE=keep; LOGD_SILENCE=0; WQ_POWER_EFF=0
+  TELEMETRY_KILL=0; GMS_DOZE=0; ADBLOCK_HOSTS=0
+  save_conf
+  echo "✅ 已完成主力机一键零侵入复位（全部优化/控充/震动/遥测已归零还原）。"
+  echo "• 已保留：开机动画、18 组音效、BootFix 任务与 0 ZRAM/视觉档位 6 红线。"
+  [ -n "$_notes" ] && printf '%b\n' "$_notes"
+  return 0
 }
 
 cmd_wakelocks() {
@@ -859,12 +999,19 @@ cmd_wakelocks() {
 
 cmd_probe_charge() {
   init_conf
-  echo "=== 红米 K50U 充电底层探针 v3.4.6 ==="
+  echo "=== 红米 K50U 充电底层探针 v3.5.4 ==="
   echo "状态: $(read_str /sys/class/power_supply/battery/status) | 电量: $(read_num /sys/class/power_supply/battery/capacity)% | 电流: $(read_num /sys/class/power_supply/battery/current_now) uA"
   echo "物理插线=$(is_cable_attached) | 硬件停充=$(is_charge_paused_hw) | 可用后端: $(list_charge_backends) | 慢充节点: $(probe_slow_charge_node)"
+  _mi_p=$(read_miui_chg_setting cb_always_charge_protect)
+  _mi_s=$(read_miui_chg_setting cb_intellect_charge_protect)
+  echo "原厂控充开关: 电池保护=${_mi_p} | 智能充电=${_mi_s}"
+  if [ "$CHARGE_LIMIT" -gt 0 ] 2>/dev/null && { [ "$_mi_p" = "1" ] || [ "$_mi_s" = "1" ]; }; then
+    echo "⚠️ 双投票提醒：系统原厂充电保护与本模块 ${CHARGE_LIMIT}% 上限同时开启，建议在系统设置中关闭原厂保护。"
+  fi
   for n in /sys/class/power_supply/usb/present /sys/class/power_supply/usb/online /sys/class/qcom-battery/typec_mode /sys/class/qcom-battery/real_type /sys/class/qcom-battery/input_suspend /sys/class/qcom-battery/night_charging /sys/class/qcom-battery/bypass_charging_enable; do
     [ -e "$n" ] && echo "  $n = $(read_str "$n")"
   done
+  return 0
 }
 
 cmd_test_charge() {
@@ -872,13 +1019,33 @@ cmd_test_charge() {
   echo "=== 控充 3 秒无损实测 ==="
   [ "$(is_cable_attached)" = "0" ] && { echo "⚠️ 请先插上充电线再测试！"; return 0; }
   echo "$$" > "$CHARGE_TEST_LOCK"
-  trap 'rm -f "$CHARGE_TEST_LOCK"' EXIT INT TERM HUP
+  trap 'rm -f "$CHARGE_TEST_LOCK" 2>/dev/null' EXIT
+  trap 'apply_charge_policy_now >/dev/null 2>&1; rm -f "$CHARGE_TEST_LOCK" 2>/dev/null; exit 1' INT TERM HUP
   sleep 1
   be=$(resolve_charge_backend "$CHARGE_BACKEND" "limit")
   echo "后端: $be | 测前: status=$(read_str /sys/class/power_supply/battery/status), curr=$(read_num /sys/class/power_supply/battery/current_now) uA"
   if pause_charging_with "$be"; then
     sleep 3
-    echo "停充3秒后: status=$(read_str /sys/class/power_supply/battery/status), curr=$(read_num /sys/class/power_supply/battery/current_now) uA, cable=$(is_cable_attached), paused=$(is_charge_paused_hw)"
+    _tc_st=$(read_str /sys/class/power_supply/battery/status)
+    _tc_c=$(read_num /sys/class/power_supply/battery/current_now)
+    _tc_ca=$(is_cable_attached)
+    _tc_ph=$(is_charge_paused_hw)
+    echo "停充3秒后: status=${_tc_st}, curr=${_tc_c} uA, cable=${_tc_ca}, paused=${_tc_ph}"
+    _abs_c="$_tc_c"; [ "$_abs_c" -lt 0 ] && _abs_c=$((-_abs_c))
+    _tc_v=$(read_num /sys/class/power_supply/battery/voltage_now)
+    [ "$_tc_v" -lt 0 ] && _tc_v=$((-_tc_v))
+    if [ "$_tc_v" -gt 100000 ] || [ "$_abs_c" -gt 20000 ]; then
+      _tc_ma=$((_abs_c / 1000))
+    else
+      _tc_ma="$_abs_c"
+    fi
+    if [ "$_tc_ph" = "1" ]; then
+      if [ "$_tc_ma" -le 50 ]; then
+        echo "💡 判别：真旁路直供（电池近零电流 ~${_tc_ma}mA，充电器直供整机不耗电池）"
+      else
+        echo "💡 判别：纯输入断充（当前电池供电 ~${_tc_ma}mA；≤15% 自动放行防关机，也可切「夜间停充」后端对比）"
+      fi
+    fi
   else
     echo "❌ 写入 $be 失败"
   fi
@@ -890,14 +1057,20 @@ cmd_test_charge() {
 
 cmd_audit_system() {
   set -- $(count_ksu_modules)
-  echo "====== K50U 全机深度审计 v3.4.6 (${2:-0}/${1:-0} 启用) ======"
+  echo "====== K50U 全机深度审计 v3.5.4 (${2:-0}/${1:-0} 启用) ======"
   echo "系统: $(getprop ro.build.version.incremental) / Android $(getprop ro.build.version.release) | 视觉档位: $(getprop persist.sys.advanced_visual_release) | Swap: $(count_swaps)"
+  echo "守护: $(daemon_health_line)"
+  _mi_p=$(read_miui_chg_setting cb_always_charge_protect)
+  _mi_s=$(read_miui_chg_setting cb_intellect_charge_protect)
+  if [ "$CHARGE_LIMIT" -gt 0 ] 2>/dev/null && { [ "$_mi_p" = "1" ] || [ "$_mi_s" = "1" ]; }; then
+    echo "  ⚠️ 澎湃原厂充电保护 (${_mi_p}/${_mi_s}) 与本模块上限 (${CHARGE_LIMIT}%) 双投票冲突，建议关闭原厂保护"
+  fi
   is_module_active "Frosty" && echo "  • Frosty 启用 -> 自动避让 Doze/GMS/logd"
   is_module_active "YH_hosts" && echo "  • YH_hosts 启用 -> 自动避让 Hosts"
   is_module_active "scene_swap_controller" && echo "  ⚠️ scene_swap_controller 仍启用（与 0 ZRAM 互搏，建议禁用）"
   is_module_active "mok" && echo "  ℹ️ mok 仍启用（如未做 GPU 降压建议禁用）"
   for lm in zz_bootfix zz_doze_unwl apple_ios_bootanim_k50u zz_bootanim; do
-    is_module_active "$lm" && echo "  ⚠️ $lm 仍启用（v3.4.6 已吸收，建议禁用）"
+    is_module_active "$lm" && echo "  ⚠️ $lm 仍启用（v3.5.4 已吸收，建议禁用）"
   done
   echo ""
   echo "【资产 MD5 / SELinux 校验】"
@@ -915,6 +1088,7 @@ cmd_audit_system() {
   done
   echo "  • 音效 MD5 一致: ${ok_cnt}/${tot_cnt}（Lock标签: $(ls -Z /product/media/audio/ui/Lock.ogg 2>/dev/null | awk '{print $1}')）"
   [ -f "$MODDIR/system/product/etc/sysconfig/google.xml" ] && echo "  • google.xml 标签: $(ls -Z /product/etc/sysconfig/google.xml 2>/dev/null | awk '{print $1}')"
+  return 0
 }
 
 cmd_export_log() {
@@ -923,7 +1097,7 @@ cmd_export_log() {
   out_file="${out_dir}/k50u_diag_${ts}.txt"
   latest_file="${out_dir}/k50u_diag_latest.txt"
   {
-    echo "=== K50U 果味一体套件 v3.4.6 全量诊断日志 ($(date 2>/dev/null)) ==="
+    echo "=== K50U 果味一体套件 v3.5.4 全量诊断日志 ($(date 2>/dev/null)) ==="
     echo ""; cmd_audit_system
     echo ""; cmd_hw_probe
     echo ""; cmd_probe_charge
@@ -996,17 +1170,51 @@ case "$ACTION" in
   apply_profile) cmd_apply_profile "$ARG" ;;
   snapshot_env|backup_cfg) cmd_snapshot_env ;;
   restore_cfg) cmd_restore_cfg ;;
+  restore_all) cmd_restore_all ;;
   _apply_refresh_raw) apply_refresh "$ARG" ;;
-  set_bootfix_enable) BOOTFIX_ENABLE="$ARG"; save_conf; echo "OK: 开机自愈已更新 ($ARG)" ;;
+  set_bootfix_enable)
+    case "$ARG" in 0|1) BOOTFIX_ENABLE="$ARG"; save_conf; echo "OK: 开机自愈已更新 ($ARG)" ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac ;;
   set_action_mode)
-    case "$ARG" in lock|ram_boost|toggle_override) ACTION_MODE="$ARG"; save_conf; echo "OK: 快捷按钮已设为 $ARG" ;; *) exit 1 ;; esac ;;
+    case "$ARG" in lock|ram_boost|toggle_override) ACTION_MODE="$ARG"; save_conf; echo "OK: 快捷按钮已设为 $ARG" ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac ;;
   set_thermal_bypass)
-    case "$ARG" in 0|36|38|40|42) THERMAL_BYPASS_TEMP="$ARG"; save_conf; apply_charge_policy_now; echo "OK: 高温自动旁路已设为 ${ARG}℃" ;; *) exit 1 ;; esac ;;
-  set_game_bypass) GAME_BYPASS="$ARG"; save_conf; echo "OK: 游戏自动旁路已更新 ($ARG)" ;;
-  set_bypass_notify) BYPASS_NOTIFY="$ARG"; save_conf; echo "OK: 旁路静默通知已更新 ($ARG)" ;;
+    case "$ARG" in 0|36|38|40|42) THERMAL_BYPASS_TEMP="$ARG"; save_conf; apply_charge_policy_now; echo "OK: 高温自动旁路已设为 ${ARG}℃" ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac ;;
+  set_game_bypass)
+    case "$ARG" in 0|1) GAME_BYPASS="$ARG"; save_conf; echo "OK: 游戏自动旁路已更新 ($ARG)" ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac ;;
+  set_bypass_notify)
+    case "$ARG" in 0|1) BYPASS_NOTIFY="$ARG"; save_conf; echo "OK: 旁路静默通知已更新 ($ARG)" ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac ;;
   set_slow_charge)
-    case "$ARG" in 0|1000|1500|2000) SLOW_CHARGE_MA="$ARG"; save_conf; apply_charge_policy_now; echo "OK: 夜间限流已设为 ${ARG}mA" ;; *) exit 1 ;; esac ;;
-  set_low_bat_guard) LOW_BAT_GUARD="$ARG"; save_conf; echo "OK: 低电自动护航已更新 ($ARG)" ;;
+    case "$ARG" in
+      0)
+        if apply_slow_charge_ma 0; then
+          SLOW_CHARGE_MA=0; save_conf
+          echo "OK: 夜间限流已关闭并恢复原值"
+        else
+          echo "ERR: 限流原值恢复失败，请检查内核节点权限" >&2; exit 1
+        fi ;;
+      1000|1500|2000)
+        _scn=$(probe_slow_charge_node)
+        if [ -z "$_scn" ]; then
+          echo "ERR: 当前内核无可用可写限流节点（如 usb/current_max 为只读 0444）" >&2; exit 1
+        fi
+        _ca=$(is_cable_attached)
+        if [ "$_ca" = "1" ] && [ "$OVERRIDE_FULL" != "1" ]; then
+          if ! apply_slow_charge_ma "$ARG"; then
+            echo "ERR: 写入限流节点 (${_scn}) 失败，未修改配置" >&2; exit 1
+          fi
+          SLOW_CHARGE_MA="$ARG"; save_conf
+          echo "OK: 夜间限流已生效 ${ARG}mA（节点 ${_scn}）"
+        else
+          SLOW_CHARGE_MA="$ARG"; save_conf
+          if [ "$_ca" = "0" ]; then
+            echo "OK: 已记录夜间限流 ${ARG}mA，插上充电器后生效（当前未插线）"
+          else
+            echo "OK: 已记录夜间限流 ${ARG}mA（临时充满放行中，取消后生效）"
+          fi
+        fi ;;
+      *) echo "ERR: 无效参数" >&2; exit 1 ;;
+    esac ;;
+  set_low_bat_guard)
+    case "$ARG" in 0|1) LOW_BAT_GUARD="$ARG"; save_conf; echo "OK: 低电自动护航已更新 ($ARG)" ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac ;;
   set_haptic)
     case "$ARG" in
       keep)
@@ -1038,27 +1246,36 @@ case "$ACTION" in
         fi ;;
       *) echo "ERR: 无效震动档位 ($ARG)" >&2; exit 1 ;;
     esac ;;
-  set_wifi_nosleep) WIFI_NOSLEEP="$ARG"; save_conf; apply_wifi_nosleep "$ARG"; echo "OK: Wi-Fi 防断流已更新 ($ARG)" ;;
-  set_dns) DNS_MODE="$ARG"; save_conf; apply_dns_mode "$ARG"; echo "OK: 私人 DNS 已设为 $ARG" ;;
+  set_wifi_nosleep)
+    case "$ARG" in 0|1) WIFI_NOSLEEP="$ARG"; save_conf; apply_wifi_nosleep "$ARG"; echo "OK: Wi-Fi 防断流已更新 ($ARG)" ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac ;;
+  set_dns)
+    case "$ARG" in keep|off|alidns|dnspod|google) _prev="$DNS_MODE"; DNS_MODE="$ARG"; save_conf; { [ "$ARG" != "keep" ] || [ "$_prev" != "keep" ]; } && apply_dns_mode "$ARG"; echo "OK: 私人 DNS 已设为 $ARG" ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac ;;
   set_doze_mode)
+    case "$ARG" in keep|light|deep) ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac
     is_module_active "Frosty" && [ "$ARG" != "keep" ] && { echo "⚠️ Frosty 启用中，已自动避让"; exit 0; }
     DOZE_MODE="$ARG"; save_conf; apply_doze_mode "$ARG"; echo "OK: Doze 档位已设为 $ARG" ;;
   set_logd)
+    case "$ARG" in 0|1) ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac
     is_module_active "Frosty" && [ "$ARG" = "1" ] && { echo "⚠️ Frosty 启用中，跳过 logd"; exit 0; }
     LOGD_SILENCE="$ARG"; save_conf; apply_logd_silence "$ARG"; echo "OK: 日志静默已更新" ;;
   set_wq_eff)
+    case "$ARG" in 0|1) ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac
     is_module_active "Frosty" && [ "$ARG" = "1" ] && { echo "⚠️ Frosty 启用中，跳过工作队列"; exit 0; }
     WQ_POWER_EFF="$ARG"; save_conf; apply_wq_eff "$ARG"; echo "OK: 工作队列节能已更新" ;;
-  set_telemetry_kill) TELEMETRY_KILL="$ARG"; save_conf; apply_telemetry_kill "$ARG"; echo "OK: 小米广告遥测设置已更新" ;;
+  set_telemetry_kill)
+    case "$ARG" in 0|1) TELEMETRY_KILL="$ARG"; save_conf; apply_telemetry_kill "$ARG"; echo "OK: 小米广告遥测设置已更新" ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac ;;
   set_gms_doze)
+    case "$ARG" in 0|1) ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac
     is_module_active "Frosty" && [ "$ARG" = "1" ] && { echo "⚠️ Frosty 启用中，已自动避让 GMS Doze"; exit 0; }
     GMS_DOZE="$ARG"; save_conf; apply_gms_doze "$ARG"; echo "OK: GMS Doze 已更新" ;;
   set_adblock_hosts)
+    case "$ARG" in 0|1) ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac
     is_module_active "YH_hosts" && [ "$ARG" = "1" ] && { echo "⚠️ YH_hosts 启用中，已自动避让内置 Hosts"; exit 0; }
     ADBLOCK_HOSTS="$ARG"; save_conf; sync_adblock_hosts
     cf=$(detect_hosts_conflict)
     [ "$ARG" = "1" ] && [ -n "$cf" ] && echo "OK: Hosts 已就绪（⚠️ 检测到 $cf 启用中）" || echo "OK: Hosts 开关已更新（重启生效）" ;;
   set_bootanim)
+    case "$ARG" in 0|1) ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac
     BOOTANIM_ENABLE="$ARG"; save_conf
     if [ "$ARG" = "1" ]; then
       mkdir -p "$MODDIR/system/product/media"
@@ -1075,22 +1292,62 @@ case "$ACTION" in
     for lm in apple_ios_bootanim_k50u zz_bootanim zz_bootfix zz_doze_unwl; do
       is_module_active "$lm" && touch "/data/adb/modules/$lm/disable" 2>/dev/null && dis="${dis} ${lm}"
     done
-    [ -n "$dis" ] && echo "已停用重复旧模块:${dis}，重启后由 v3.4.6 接管！" || echo "无重复启用的旧模块。" ;;
-  set_charge_backend) CHARGE_BACKEND="$ARG"; save_conf; apply_charge_policy_now; echo "OK: 后端已切为 $ARG" ;;
+    [ -n "$dis" ] && echo "已停用重复旧模块:${dis}，重启后由 v3.5.4 接管！" || echo "无重复启用的旧模块。" ;;
+  set_charge_backend)
+    case "$ARG" in auto|bypass|night_charging|input_suspend|bat_suspend|charging_enabled|bat_chg_enabled)
+      CHARGE_BACKEND="$ARG"; save_conf; apply_charge_policy_now; echo "OK: 后端已切为 $ARG" ;;
+    *) echo "ERR: 无效后端 ($ARG)" >&2; exit 1 ;; esac ;;
   set_charge_limit)
-    case "$ARG" in 0|60|70|80|85|90) CHARGE_LIMIT="$ARG"; [ "$ARG" = "0" ] && OVERRIDE_FULL=0; save_conf; apply_charge_policy_now; echo "OK: 充电上限 ${ARG}%" ;; *) exit 1 ;; esac ;;
-  set_thermal_guard) THERMAL_GUARD="$ARG"; save_conf; apply_charge_policy_now; echo "OK: 42℃紧急保护已更新" ;;
-  set_bypass) BYPASS_FORCE="$ARG"; [ "$ARG" = "1" ] && OVERRIDE_FULL=0; save_conf; apply_charge_policy_now; echo "OK: 旁路直供已更新" ;;
+    case "$ARG" in 0|60|70|80|85|90) CHARGE_LIMIT="$ARG"; [ "$ARG" = "0" ] && OVERRIDE_FULL=0; save_conf; apply_charge_policy_now; echo "OK: 充电上限 ${ARG}%" ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac ;;
+  set_thermal_guard)
+    case "$ARG" in 0|1) THERMAL_GUARD="$ARG"; save_conf; apply_charge_policy_now; echo "OK: 42℃紧急保护已更新" ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac ;;
+  set_bypass)
+    case "$ARG" in
+      1)
+        if [ "$(is_cable_attached)" = "0" ]; then
+          echo "ERR: 当前未插线，请先插上充电器再开启手动停充" >&2; exit 1
+        fi
+        _bcap=$(read_num /sys/class/power_supply/battery/capacity)
+        if [ "$_bcap" -gt 0 ] && [ "$_bcap" -le 15 ]; then
+          echo "ERR: 电量仅 ${_bcap}%（≤15% 防关机保护红线），已拒绝开启手动停充" >&2; exit 1
+        fi
+        _bbe=$(resolve_charge_backend "$CHARGE_BACKEND" "bypass")
+        if [ "$_bbe" = "none" ]; then
+          echo "ERR: 当前内核无可用硬件控充节点" >&2; exit 1
+        fi
+        BYPASS_FORCE=1; OVERRIDE_FULL=0; save_conf; apply_charge_policy_now
+        case "$_bbe" in
+          bypass) echo "OK: 已开启硬件旁路直供 (${_bbe})" ;;
+          night_charging) echo "OK: 已开启停充保护 (${_bbe})" ;;
+          *) echo "OK: 已暂停充电（${_bbe} 输入断充，改用电池供电，电量会缓慢下降）" ;;
+        esac ;;
+      0)
+        BYPASS_FORCE=0; save_conf; apply_charge_policy_now
+        [ "$(is_cable_attached)" = "1" ] && echo "OK: 已恢复正常充电" || echo "OK: 已取消手动停充（当前未插线）" ;;
+      *) echo "ERR: 无效参数" >&2; exit 1 ;;
+    esac ;;
   toggle_override)
-    if [ "$OVERRIDE_FULL" = "1" ]; then OVERRIDE_FULL=0; save_conf; apply_charge_policy_now; echo "🔒 已取消临时充满"
-    else OVERRIDE_FULL=1; BYPASS_FORCE=0; save_conf; apply_charge_policy_now; echo "🔓 已开启临时充满（拔线自动复位）"; fi ;;
-  set_refresh) REFRESH_MODE="$ARG"; save_conf; apply_refresh "$ARG"; echo "OK: 刷新率已设为 $ARG" ;;
-  set_anim) ANIM_SCALE="$ARG"; save_conf; apply_anim "$ARG"; echo "OK: 动画倍率已设为 $ARG" ;;
-  set_ios_sound) IOS_SOUND="$ARG"; save_conf; sync_sound_mount; echo "OK: iOS 音效包已更新（重启生效）" ;;
+    if [ "$OVERRIDE_FULL" = "1" ]; then
+      OVERRIDE_FULL=0; save_conf; apply_charge_policy_now
+      echo "🔒 已取消临时充满"
+    else
+      if [ "$(is_cable_attached)" = "0" ]; then
+        echo "ERR: 当前未插线，请先插上充电器后再点「临时充满」" >&2; exit 1
+      fi
+      OVERRIDE_FULL=1; BYPASS_FORCE=0; save_conf; apply_charge_policy_now
+      echo "🔓 已开启临时充满（拔线自动复位）"
+    fi ;;
+  set_refresh)
+    case "$ARG" in keep|auto|60|120) _prev="$REFRESH_MODE"; REFRESH_MODE="$ARG"; save_conf; if [ "$ARG" = "keep" ]; then case "$_prev" in 60|120) apply_refresh auto ;; esac; else apply_refresh "$ARG"; fi; echo "OK: 刷新率已设为 $ARG" ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac ;;
+  set_anim)
+    case "$ARG" in keep|0.5|0.75|1.0|1.25|1.5) _prev="$ANIM_SCALE"; ANIM_SCALE="$ARG"; save_conf; if [ "$ARG" = "keep" ]; then [ "$_prev" != "keep" ] && apply_anim 1.0; else apply_anim "$ARG"; fi; echo "OK: 动画倍率已设为 $ARG" ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac ;;
+  set_ios_sound)
+    case "$ARG" in 0|1) IOS_SOUND="$ARG"; save_conf; sync_sound_mount; echo "OK: iOS 音效包已更新（重启生效）" ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac ;;
   sync_custom_sounds)
     sync_sound_mount; cnt=0; for cf in "$CUSTOM_SOUNDS"/*.ogg; do [ -f "$cf" ] && cnt=$((cnt + 1)); done
     echo "已同步内置 18 组音效 + 小米充电音别名 + ${cnt} 个外挂音源，重启生效。" ;;
   set_custom_emoji)
+    case "$ARG" in 0|1) ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac
     if [ "$ARG" = "1" ]; then
       [ -f "$CUSTOM_EMOJI_FILE" ] || { echo "未找到文件！请把 NotoColorEmoji.ttf 放入 $CONF_DIR/custom_emoji/"; exit 0; }
       CUSTOM_EMOJI=1; save_conf; mkdir -p "$MODDIR/system/fonts"
@@ -1101,14 +1358,20 @@ case "$ACTION" in
       CUSTOM_EMOJI=0; save_conf; rm -f "$MODDIR/system/fonts/NotoColorEmoji.ttf" 2>/dev/null; echo "已取消 Emoji 挂载。"
     fi ;;
   set_hyper_blur)
+    case "$ARG" in 0|1) ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac
     HYPER_BLUR="$ARG"; save_conf
     if [ "$ARG" = "1" ]; then
       printf 'persist.sys.background_blur_supported=true\npersist.sys.background_blur_status_default=true\npersist.sys.background_blur_mode=0\n' > "$MODDIR/system.prop"
     else rm -f "$MODDIR/system.prop"; fi
     echo "OK: 高斯模糊开关已更新（重启生效）" ;;
-  set_tcp_cc) TCP_CC="$ARG"; save_conf; apply_tcp_cc "$ARG"; echo "OK: TCP 算法已更新" ;;
-  set_tcp_tune) TCP_TUNE="$ARG"; save_conf; apply_tcp_tune "$ARG"; echo "OK: TCP 低延迟已更新" ;;
-  set_io_sched) IO_SCHED="$ARG"; save_conf; apply_io_sched "$ARG"; echo "OK: I/O 调度已切为 $ARG" ;;
+  set_tcp_cc)
+    case "$ARG" in ""|*[!a-zA-Z0-9_-]*) echo "ERR: 无效参数" >&2; exit 1 ;; esac
+    TCP_CC="$ARG"; save_conf; apply_tcp_cc "$ARG"; echo "OK: TCP 算法已更新" ;;
+  set_tcp_tune)
+    case "$ARG" in 0|1) TCP_TUNE="$ARG"; save_conf; apply_tcp_tune "$ARG"; echo "OK: TCP 低延迟已更新" ;; *) echo "ERR: 无效参数" >&2; exit 1 ;; esac ;;
+  set_io_sched)
+    case "$ARG" in ""|*[!a-zA-Z0-9_-]*) echo "ERR: 无效参数" >&2; exit 1 ;; esac
+    IO_SCHED="$ARG"; save_conf; apply_io_sched "$ARG"; echo "OK: I/O 调度已切为 $ARG" ;;
   fstrim_ufs) command -v sm >/dev/null 2>&1 && sm fstrim >/dev/null 2>&1; command -v fstrim >/dev/null 2>&1 && fstrim -v /data 2>&1 || echo "✅ 已触发 UFS fstrim 整理。" ;;
   drop_caches)
     b=$(awk '/^MemAvailable:/ {printf "%d", $2/1024}' /proc/meminfo); sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null; sleep 1
@@ -1130,7 +1393,7 @@ case "$ACTION" in
     [ -s "$ART_PKGS_FILE" ] && priority=$(grep -vE '^[[:space:]]*(#|$)' "$ART_PKGS_FILE" | tr '\n' ' ') || priority="com.tencent.mm com.tencent.mobileqq tv.danmaku.bili com.coolapk.market com.android.systemui"
     cnt=0; dl=""
     for p in $priority; do
-      pm path "$p" >/dev/null 2>&1 && cmd package compile -m speed-profile "$p" >/dev/null 2>&1 && { cnt=$((cnt + 1)); dl="${dl}\n  ✓ ${p}"; }
+      pm path "$p" </dev/null >/dev/null 2>&1 && cmd package compile -m speed-profile "$p" </dev/null >/dev/null 2>&1 && { cnt=$((cnt + 1)); dl="${dl}\n  ✓ ${p}"; }
     done
     echo "✅ 已精准编译 ${cnt} 个应用："; printf '%b\n' "$dl" ;;
   reboot) svc power reboot 2>/dev/null || /system/bin/reboot ;;
