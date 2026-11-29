@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# K50U (diting / SM8475 / qcom-battery) Charging & Sensor Library v3.5.6
+# K50U (diting / SM8475 / qcom-battery) Charging & Sensor Library v3.6.2
 
 read_num() {
   _rn=""
@@ -17,8 +17,12 @@ read_num() {
   esac
 }
 
+_CR=$(printf '\r')
 read_str() {
-  [ -r "$1" ] && cat "$1" 2>/dev/null | tr -d '\r\n'
+  _rs=""
+  [ -r "$1" ] && IFS= read -r _rs < "$1" 2>/dev/null
+  case "$_rs" in *${_CR}) _rs="${_rs%${_CR}}" ;; esac
+  printf '%s' "$_rs"
 }
 
 is_screen_on() {
@@ -244,8 +248,16 @@ apply_slow_charge_ma() {
     [ "$unit" = "uA" ] && target=$((ma * 1000)) || target="$ma"
     _created_orig=0
     if [ ! -f "$orig" ]; then
+      # P42a: 若系统原厂(如 mi_thermald)当前已限得比目标更严，绝不反向抬高，也不误存临时低压值为出厂基线
+      if [ "$cur" -gt 0 ] && [ "$target" -ge "$cur" ]; then
+        return 2
+      fi
       mkdir -p "${orig%/*}" 2>/dev/null
       printf '%s|%s|%s\n' "$node" "$cur" "$unit" > "$orig" 2>/dev/null && _created_orig=1
+    else
+      if [ "${_ov:-0}" -gt 0 ] && [ "$target" -gt "$_ov" ]; then
+        target="$_ov"
+      fi
     fi
     if write_node_idempotent "$node" "$target"; then
       return 0
@@ -271,9 +283,41 @@ is_module_active() {
   [ -d "/data/adb/modules/$1" ] && [ ! -f "/data/adb/modules/$1/disable" ] && [ ! -f "/data/adb/modules/$1/remove" ]
 }
 
+CONF_LOCK_DIR="/data/adb/apple_k50u_toolbox/.conf.lock"
+
+acquire_conf_lock() {
+  _ci=0
+  [ -d "${CONF_LOCK_DIR%/*}" ] || mkdir -p "${CONF_LOCK_DIR%/*}" 2>/dev/null
+  while ! mkdir "$CONF_LOCK_DIR" 2>/dev/null; do
+    _ci=$((_ci + 1))
+    if [ "$_ci" -ge 5 ]; then
+      _lp=""
+      [ -r "$CONF_LOCK_DIR/pid" ] && read -r _lp _ < "$CONF_LOCK_DIR/pid" 2>/dev/null
+      case "$_lp" in ''|*[!0-9]*) _lp="" ;; esac
+      if [ -z "$_lp" ] || ! kill -0 "$_lp" 2>/dev/null; then
+        rm -rf "$CONF_LOCK_DIR" 2>/dev/null
+        continue
+      fi
+    fi
+    [ "$_ci" -ge 20 ] && return 1
+    sleep 0.1 2>/dev/null || { [ "$_ci" -ge 3 ] && return 1; sleep 1; }
+  done
+  printf '%s\n' "$$" > "$CONF_LOCK_DIR/pid" 2>/dev/null
+  return 0
+}
+
+release_conf_lock() {
+  _lp=""
+  [ -r "$CONF_LOCK_DIR/pid" ] && read -r _lp _ < "$CONF_LOCK_DIR/pid" 2>/dev/null
+  if [ -z "$_lp" ] || [ "$_lp" = "$$" ]; then
+    rm -rf "$CONF_LOCK_DIR" 2>/dev/null
+  fi
+}
+
 atomic_set_conf_key() {
   cfile="$1"; key="$2"; val="$3"
   [ -f "$cfile" ] || return 1
+  _got_lk=0; acquire_conf_lock && _got_lk=1
   tmp="${cfile}.tmp.$$"
   if grep -q "^${key}=" "$cfile" 2>/dev/null; then
     sed "s|^${key}=.*|${key}=${val}|" "$cfile" > "$tmp" 2>/dev/null
@@ -281,16 +325,201 @@ atomic_set_conf_key() {
     cat "$cfile" > "$tmp" 2>/dev/null; echo "${key}=${val}" >> "$tmp"
   fi
   [ -s "$tmp" ] && mv -f "$tmp" "$cfile" || rm -f "$tmp"
+  [ "$_got_lk" = "1" ] && release_conf_lock
 }
 
 CHARGE_TEST_LOCK="/data/adb/apple_k50u_toolbox/.charge_test.lock"
 
 is_charge_test_locked() {
   [ -f "$CHARGE_TEST_LOCK" ] || return 1
-  _lpid=$(cat "$CHARGE_TEST_LOCK" 2>/dev/null | tr -dc '0-9')
-  if [ -n "$_lpid" ] && kill -0 "$_lpid" 2>/dev/null; then
+  _lpid=$(read_num "$CHARGE_TEST_LOCK")
+  if [ "$_lpid" -gt 0 ] && kill -0 "$_lpid" 2>/dev/null && tr '\0' ' ' < "/proc/$_lpid/cmdline" 2>/dev/null | grep -q "toolbox.sh"; then
     return 0
   fi
   rm -f "$CHARGE_TEST_LOCK" 2>/dev/null
   return 1
+}
+
+is_in_sleep_window() {
+  _sw="${1:-off}"
+  case "$_sw" in
+    2300_0630) _sh=23; _sm=0; _eh=6; _em=30 ;;
+    2230_0700) _sh=22; _sm=30; _eh=7; _em=0 ;;
+    0000_0600) _sh=0; _sm=0; _eh=6; _em=0 ;;
+    *) echo 0; return 0 ;;
+  esac
+  _now=$(date +%H%M 2>/dev/null | tr -dc '0-9')
+  case "$_now" in [0-9][0-9][0-9][0-9]) ;; *) echo 0; return 0 ;; esac
+  _hh="${_now%??}"; _mm="${_now#??}"
+  while [ "${_hh#0}" != "$_hh" ] && [ -n "${_hh#0}" ]; do _hh="${_hh#0}"; done
+  while [ "${_mm#0}" != "$_mm" ] && [ -n "${_mm#0}" ]; do _mm="${_mm#0}"; done
+  _cur_min=$(( (${_hh:-0} * 60) + ${_mm:-0} ))
+  _s_min=$(( _sh * 60 + _sm ))
+  _e_min=$(( _eh * 60 + _em ))
+  if [ "$_s_min" -le "$_e_min" ]; then
+    [ "$_cur_min" -ge "$_s_min" ] && [ "$_cur_min" -lt "$_e_min" ] && { echo 1; return 0; }
+  else
+    if [ "$_cur_min" -ge "$_s_min" ] || [ "$_cur_min" -lt "$_e_min" ]; then
+      echo 1; return 0
+    fi
+  fi
+  echo 0
+}
+
+SLEEP_SLOW_OWNED="/data/adb/apple_k50u_toolbox/.sleep_slow_owned"
+STEP_THERM_FILE="/data/adb/apple_k50u_toolbox/.step_therm_level"
+
+read_step_therm_level() {
+  _sl=""
+  [ -r "$STEP_THERM_FILE" ] && read -r _sl _ < "$STEP_THERM_FILE" 2>/dev/null
+  case "$_sl" in
+    1000|1500|2500) echo "$_sl" ;;
+    *) echo 0 ;;
+  esac
+}
+
+write_step_therm_level() {
+  _sv="$1"
+  case "$_sv" in
+    1000|1500|2500)
+      [ "$(read_step_therm_level)" = "$_sv" ] && return 0
+      [ -d "${STEP_THERM_FILE%/*}" ] || mkdir -p "${STEP_THERM_FILE%/*}" 2>/dev/null
+      printf '%s\n' "$_sv" > "${STEP_THERM_FILE}.tmp.$$" 2>/dev/null && mv -f "${STEP_THERM_FILE}.tmp.$$" "$STEP_THERM_FILE" 2>/dev/null || rm -f "${STEP_THERM_FILE}.tmp.$$" 2>/dev/null ;;
+    *)
+      [ -e "$STEP_THERM_FILE" ] && rm -f "$STEP_THERM_FILE" 2>/dev/null
+      return 0 ;;
+  esac
+}
+
+resolve_step_thermal_ma() {
+  _t="$1"; _prev_l="${2:-0}"
+  case "$_t" in ''|*[!0-9-]*) echo 0; return 0 ;; esac
+  if [ "$_t" -ge 400 ]; then
+    echo 1000
+  elif [ "$_t" -ge 390 ]; then
+    [ "$_prev_l" = "1000" ] && echo 1000 || echo 1500
+  elif [ "$_t" -ge 380 ]; then
+    echo 1500
+  elif [ "$_t" -ge 370 ]; then
+    case "$_prev_l" in 1000|1500) echo 1500 ;; *) echo 2500 ;; esac
+  elif [ "$_t" -ge 360 ]; then
+    echo 2500
+  elif [ "$_t" -ge 350 ]; then
+    case "$_prev_l" in 1000|1500|2500) echo 2500 ;; *) echo 0 ;; esac
+  else
+    echo 0
+  fi
+}
+
+ACTIVE_SLOW_FILE="/data/adb/apple_k50u_toolbox/.active_slow_ma"
+
+read_active_slow_ma() {
+  _as=""
+  [ -r "$ACTIVE_SLOW_FILE" ] && read -r _as _ < "$ACTIVE_SLOW_FILE" 2>/dev/null
+  case "$_as" in ''|*[!0-9]*) echo 0 ;; *) echo "$_as" ;; esac
+}
+
+write_active_slow_ma() {
+  _av="${1:-0}"
+  case "$_av" in
+    ''|0|*[!0-9]*)
+      [ -e "$ACTIVE_SLOW_FILE" ] && rm -f "$ACTIVE_SLOW_FILE" 2>/dev/null
+      return 0 ;;
+    *)
+      [ "$(read_active_slow_ma)" = "$_av" ] && return 0
+      [ -d "${ACTIVE_SLOW_FILE%/*}" ] || mkdir -p "${ACTIVE_SLOW_FILE%/*}" 2>/dev/null
+      printf '%s\n' "$_av" > "${ACTIVE_SLOW_FILE}.tmp.$$" 2>/dev/null && mv -f "${ACTIVE_SLOW_FILE}.tmp.$$" "$ACTIVE_SLOW_FILE" 2>/dev/null || rm -f "${ACTIVE_SLOW_FILE}.tmp.$$" 2>/dev/null ;;
+  esac
+}
+
+apply_smart_slow_charge() {
+  _manual_ma="${1:-0}"
+  _step_en="${2:-0}"
+  _win="${3:-off}"
+  _cap="${4:-0}"
+  _temp="${5:-0}"
+  _ov="${6:-0}"
+
+  if [ "$_ov" = "1" ]; then
+    if [ -f "/data/adb/apple_k50u_toolbox/.orig_charge_limit" ]; then
+      apply_slow_charge_ma 0 >/dev/null 2>&1 || return 1
+    fi
+    write_step_therm_level 0
+    write_active_slow_ma 0
+    [ -f "$SLEEP_SLOW_OWNED" ] && rm -f "$SLEEP_SLOW_OWNED" 2>/dev/null
+    return 0
+  fi
+
+  # P42b: 插线低电 ≤ 15% 应急保电红线——自动豁免手动慢充与睡眠慢充（仅电池 ≥ 40℃ 时保留阶梯安全限流）
+  _low_exempt=0
+  if [ "$_cap" -gt 0 ] && [ "$_cap" -le 15 ] 2>/dev/null; then
+    _low_exempt=1
+  fi
+
+  _desired_ma=0
+  _need_sleep_own=0
+
+  # 1. 手动固定慢充（低电 ≤ 15% 自动豁免）
+  if [ "$_low_exempt" = "0" ] && [ "$_manual_ma" -gt 0 ] 2>/dev/null; then
+    _desired_ma="$_manual_ma"
+  fi
+
+  # 2. P42c: 定时睡眠慢充全程两段式（<80% 1.5A 微温慢充 / ≥80% 1.0A 涓流护芯，起床自动放行；≤15% 豁免）
+  if [ "$_low_exempt" = "0" ] && [ "$_win" != "off" ] && [ "$(is_in_sleep_window "$_win")" = "1" ]; then
+    [ "$_cap" -ge 80 ] 2>/dev/null && _slp_ma=1000 || _slp_ma=1500
+    if [ "$_desired_ma" -eq 0 ] || [ "$_slp_ma" -lt "$_desired_ma" ]; then
+      _desired_ma="$_slp_ma"
+      [ "$_manual_ma" -le 0 ] 2>/dev/null && _need_sleep_own=1
+    fi
+  elif [ -f "$SLEEP_SLOW_OWNED" ]; then
+    rm -f "$SLEEP_SLOW_OWNED" 2>/dev/null
+  fi
+
+  # 3. 柔性阶梯温控限流（每档带 1℃ 迟滞防抖：40℃→1.0A / 38℃→1.5A / 36℃→2.5A / <35℃ 回落）
+  if [ "$_step_en" = "1" ]; then
+    if [ "$_low_exempt" = "1" ] && [ "$_temp" -lt 400 ] 2>/dev/null; then
+      write_step_therm_level 0
+    else
+      _prev_step=$(read_step_therm_level)
+      _step_ma=$(resolve_step_thermal_ma "$_temp" "$_prev_step")
+      write_step_therm_level "$_step_ma"
+      if [ "$_step_ma" -gt 0 ]; then
+        if [ "$_desired_ma" -eq 0 ] || [ "$_step_ma" -lt "$_desired_ma" ]; then
+          _desired_ma="$_step_ma"
+        fi
+      fi
+    fi
+  else
+    write_step_therm_level 0
+  fi
+
+  if [ "$_desired_ma" -gt 0 ]; then
+    apply_slow_charge_ma "$_desired_ma" >/dev/null 2>&1
+    _as_rc=$?
+    if [ "$_as_rc" -eq 0 ]; then
+      if [ "$_need_sleep_own" = "1" ]; then
+        if [ ! -f "$SLEEP_SLOW_OWNED" ]; then
+          [ -d "${SLEEP_SLOW_OWNED%/*}" ] || mkdir -p "${SLEEP_SLOW_OWNED%/*}" 2>/dev/null
+          : > "$SLEEP_SLOW_OWNED" 2>/dev/null
+        fi
+      elif [ -f "$SLEEP_SLOW_OWNED" ]; then
+        rm -f "$SLEEP_SLOW_OWNED" 2>/dev/null
+      fi
+      write_active_slow_ma "$_desired_ma"
+      return 0
+    elif [ "$_as_rc" -eq 2 ]; then
+      [ -f "$SLEEP_SLOW_OWNED" ] && rm -f "$SLEEP_SLOW_OWNED" 2>/dev/null
+      write_active_slow_ma 0
+      return 2
+    else
+      return 1
+    fi
+  else
+    if [ -f "/data/adb/apple_k50u_toolbox/.orig_charge_limit" ]; then
+      apply_slow_charge_ma 0 >/dev/null 2>&1 || return 1
+    fi
+    [ -f "$SLEEP_SLOW_OWNED" ] && rm -f "$SLEEP_SLOW_OWNED" 2>/dev/null
+    write_active_slow_ma 0
+  fi
+  return 0
 }

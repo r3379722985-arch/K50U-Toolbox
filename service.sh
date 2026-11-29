@@ -88,7 +88,7 @@ while true; do
   fi
   CHARGE_LIMIT=0; CHARGE_BACKEND=auto; THERMAL_GUARD=0; THERMAL_BYPASS_TEMP=0
   GAME_BYPASS=0; BYPASS_FORCE=0; BYPASS_NOTIFY=0; SLOW_CHARGE_MA=0
-  OVERRIDE_FULL=0; LOW_BAT_GUARD=0; REFRESH_MODE=keep
+  OVERRIDE_FULL=0; LOW_BAT_GUARD=0; REFRESH_MODE=keep; STEP_THERMAL_LIMIT=0; SLEEP_CHARGE_WIN=off
   [ -f "$CONF_FILE" ] && . "$CONF_FILE"
 
   if [ "$(is_cable_attached)" = "0" ]; then
@@ -97,6 +97,10 @@ while true; do
       changed=0
       [ "$OVERRIDE_FULL" = "1" ] && { atomic_set_conf_key "$CONF_FILE" "OVERRIDE_FULL" "0"; changed=1; }
       [ "$BYPASS_FORCE" = "1" ] && { atomic_set_conf_key "$CONF_FILE" "BYPASS_FORCE" "0"; changed=1; }
+      if [ -f "$CONF_DIR/.sleep_slow_owned" ] || [ -f "$CONF_DIR/.step_therm_level" ] || [ -f "$CONF_DIR/.active_slow_ma" ]; then
+        rm -f "$CONF_DIR/.sleep_slow_owned" "$CONF_DIR/.step_therm_level" "$CONF_DIR/.active_slow_ma" 2>/dev/null
+      fi
+      [ -f "$CONF_DIR/.orig_charge_limit" ] && apply_slow_charge_ma 0 >/dev/null 2>&1
       if [ "$PAUSED" = "1" ] || [ "$changed" = "1" ] || [ "$(is_charge_paused_owned)" = "1" ]; then
         resume_all_charging
         [ "$PAUSED" = "1" ] && post_bypass_notify 0 "已物理拔线，恢复默认充电策略"
@@ -127,14 +131,9 @@ while true; do
     LOW_BAT_ACTIVE=0
   fi
 
-  if [ "$SLOW_CHARGE_MA" -gt 0 ] 2>/dev/null && [ "$OVERRIDE_FULL" != "1" ]; then
-    apply_slow_charge_ma "$SLOW_CHARGE_MA" >/dev/null 2>&1
-  elif [ -f "$CONF_DIR/.orig_charge_limit" ]; then
-    apply_slow_charge_ma 0 >/dev/null 2>&1
-  fi
-
   cap=$(read_num /sys/class/power_supply/battery/capacity)
   temp=$(read_num /sys/class/power_supply/battery/temp)
+  apply_smart_slow_charge "$SLOW_CHARGE_MA" "$STEP_THERMAL_LIMIT" "$SLEEP_CHARGE_WIN" "$cap" "$temp" "$OVERRIDE_FULL"
 
   # P36b: 插线低电 ≤ 15% 强制防关机红线（保留 43℃ 紧急电池安全温控）
   if [ "$cap" -gt 0 ] && [ "$cap" -le 15 ]; then
@@ -176,8 +175,6 @@ while true; do
   [ "$GAME_BYPASS" = "1" ] && has_policy=1
 
   if [ "$has_policy" = "1" ]; then
-    cap=$(read_num /sys/class/power_supply/battery/capacity)
-    temp=$(read_num /sys/class/power_supply/battery/temp)
     scr_on=$(is_screen_on)
     need_pause=0; new_reason=""; purpose="limit"; new_cause=""
     if [ "$GAME_BYPASS" = "1" ] && [ "$scr_on" = "1" ] && [ "$(is_game_foreground)" = "1" ]; then
@@ -219,6 +216,7 @@ while true; do
     [ "$CHARGE_LIMIT" -gt 0 ] 2>/dev/null && [ "$cap" -ge $((CHARGE_LIMIT - 8)) ] && near_thr=1
     [ "$THERMAL_BYPASS_TEMP" -gt 0 ] 2>/dev/null && [ "$temp" -ge $(( (THERMAL_BYPASS_TEMP - 2) * 10 )) ] && near_thr=1
     [ "$THERMAL_GUARD" = "1" ] && [ "$temp" -ge 390 ] && near_thr=1
+    [ "$STEP_THERMAL_LIMIT" = "1" ] && [ "$temp" -ge 350 ] && near_thr=1
     [ "$PAUSED" = "1" ] && [ "$PAUSE_CAUSE" != "limit" ] && near_thr=1
     if [ "$PAUSED" = "1" ] && [ "$PAUSE_CAUSE" = "limit" ] && [ "$scr_on" = "0" ]; then
       sleep 20
@@ -231,6 +229,6 @@ while true; do
     if ! is_charge_test_locked; then
       [ "$PAUSED" = "1" ] || [ "$(is_charge_paused_owned)" = "1" ] && { resume_all_charging; PAUSED=0; PAUSE_CAUSE=""; }
     fi
-    sleep 20
+    if [ "$STEP_THERMAL_LIMIT" = "1" ] && [ "$temp" -ge 350 ]; then sleep 10; else sleep 20; fi
   fi
 done
