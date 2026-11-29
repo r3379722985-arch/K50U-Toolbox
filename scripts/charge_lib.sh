@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# K50U (diting / SM8475 / qcom-battery) Charging & Sensor Library v3.5.4
+# K50U (diting / SM8475 / qcom-battery) Charging & Sensor Library v3.5.5
 
 read_num() {
   _rn=""

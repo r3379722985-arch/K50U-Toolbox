@@ -250,7 +250,11 @@ apply_charge_policy_now() {
 cmd_run_bootfix() {
   [ -f "$BOOTFIX_TASKS" ] || { echo "未找到开机自愈任务文件 ($BOOTFIX_TASKS)"; return 0; }
   ts=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)
-  echo "[$ts] ===== v3.5.4 BootFix 开始 =====" >> "$BOOTFIX_LOG"
+  # 日志轮转：超过 200KB 只保留尾部 400 行，避免长期无限增长
+  if [ -f "$BOOTFIX_LOG" ] && [ "$(wc -c < "$BOOTFIX_LOG" 2>/dev/null || echo 0)" -gt 204800 ]; then
+    tail -n 400 "$BOOTFIX_LOG" > "${BOOTFIX_LOG}.rot" 2>/dev/null && mv -f "${BOOTFIX_LOG}.rot" "$BOOTFIX_LOG" 2>/dev/null
+  fi
+  echo "[$ts] ===== v3.5.5 BootFix 开始 =====" >> "$BOOTFIX_LOG"
   tot=0; ok=0; err=0
   while IFS= read -r raw || [ -n "$raw" ]; do
     trimmed=$(printf '%s' "$raw" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
@@ -999,7 +1003,7 @@ cmd_wakelocks() {
 
 cmd_probe_charge() {
   init_conf
-  echo "=== 红米 K50U 充电底层探针 v3.5.4 ==="
+  echo "=== 红米 K50U 充电底层探针 v3.5.5 ==="
   echo "状态: $(read_str /sys/class/power_supply/battery/status) | 电量: $(read_num /sys/class/power_supply/battery/capacity)% | 电流: $(read_num /sys/class/power_supply/battery/current_now) uA"
   echo "物理插线=$(is_cable_attached) | 硬件停充=$(is_charge_paused_hw) | 可用后端: $(list_charge_backends) | 慢充节点: $(probe_slow_charge_node)"
   _mi_p=$(read_miui_chg_setting cb_always_charge_protect)
@@ -1057,7 +1061,7 @@ cmd_test_charge() {
 
 cmd_audit_system() {
   set -- $(count_ksu_modules)
-  echo "====== K50U 全机深度审计 v3.5.4 (${2:-0}/${1:-0} 启用) ======"
+  echo "====== K50U 全机深度审计 v3.5.5 (${2:-0}/${1:-0} 启用) ======"
   echo "系统: $(getprop ro.build.version.incremental) / Android $(getprop ro.build.version.release) | 视觉档位: $(getprop persist.sys.advanced_visual_release) | Swap: $(count_swaps)"
   echo "守护: $(daemon_health_line)"
   _mi_p=$(read_miui_chg_setting cb_always_charge_protect)
@@ -1070,7 +1074,7 @@ cmd_audit_system() {
   is_module_active "scene_swap_controller" && echo "  ⚠️ scene_swap_controller 仍启用（与 0 ZRAM 互搏，建议禁用）"
   is_module_active "mok" && echo "  ℹ️ mok 仍启用（如未做 GPU 降压建议禁用）"
   for lm in zz_bootfix zz_doze_unwl apple_ios_bootanim_k50u zz_bootanim; do
-    is_module_active "$lm" && echo "  ⚠️ $lm 仍启用（v3.5.4 已吸收，建议禁用）"
+    is_module_active "$lm" && echo "  ⚠️ $lm 仍启用（v3.5.5 已吸收，建议禁用）"
   done
   echo ""
   echo "【资产 MD5 / SELinux 校验】"
@@ -1097,7 +1101,7 @@ cmd_export_log() {
   out_file="${out_dir}/k50u_diag_${ts}.txt"
   latest_file="${out_dir}/k50u_diag_latest.txt"
   {
-    echo "=== K50U 果味一体套件 v3.5.4 全量诊断日志 ($(date 2>/dev/null)) ==="
+    echo "=== K50U 果味一体套件 v3.5.5 全量诊断日志 ($(date 2>/dev/null)) ==="
     echo ""; cmd_audit_system
     echo ""; cmd_hw_probe
     echo ""; cmd_probe_charge
@@ -1292,9 +1296,16 @@ case "$ACTION" in
     for lm in apple_ios_bootanim_k50u zz_bootanim zz_bootfix zz_doze_unwl; do
       is_module_active "$lm" && touch "/data/adb/modules/$lm/disable" 2>/dev/null && dis="${dis} ${lm}"
     done
-    [ -n "$dis" ] && echo "已停用重复旧模块:${dis}，重启后由 v3.5.4 接管！" || echo "无重复启用的旧模块。" ;;
+    [ -n "$dis" ] && echo "已停用重复旧模块:${dis}，重启后由 v3.5.5 接管！" || echo "无重复启用的旧模块。" ;;
   set_charge_backend)
     case "$ARG" in auto|bypass|night_charging|input_suspend|bat_suspend|charging_enabled|bat_chg_enabled)
+      if [ "$ARG" != "auto" ]; then
+        _cbn_avail=$(list_charge_backends)
+        case " ${_cbn_avail} " in
+          *" $ARG "*) ;;
+          *) echo "ERR: 当前内核无「$ARG」控充节点，未修改配置（可用：${_cbn_avail:-无}）" >&2; exit 1 ;;
+        esac
+      fi
       CHARGE_BACKEND="$ARG"; save_conf; apply_charge_policy_now; echo "OK: 后端已切为 $ARG" ;;
     *) echo "ERR: 无效后端 ($ARG)" >&2; exit 1 ;; esac ;;
   set_charge_limit)
