@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>K50U 终极深度优化中心 v3.6.2</title>
+<title>K50U 终极深度优化中心 v3.6.3</title>
 <style>
   :root {
     --bg: #000000;
@@ -155,6 +155,7 @@
   .ios-switch input:checked + .slider { background-color: var(--green); }
   .ios-switch input:checked + .slider::before { transform: translateX(20px); }
   .segmented { margin-top: 11px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--seg-bg); padding: 3px; border-radius: 11px; gap: 2px; }
+  .segmented.seg-grid-2 { grid-auto-flow: row; grid-template-columns: repeat(2, 1fr); gap: 4px; }
   .seg-btn { border: none; background: transparent; color: var(--text); font-size: 12px; font-weight: 500; padding: 7px 2px; border-radius: 8.5px; cursor: pointer; }
   .seg-btn:active { transform: scale(0.96); }
   .seg-btn.active { background: var(--seg-active); color: var(--seg-text-active); font-weight: 600; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); }
@@ -223,7 +224,7 @@
         <svg class="apple-svg" viewBox="0 0 814 1000" aria-hidden="true">
           <path d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76.5 0-103.7 40.8-165.9 40.8s-105.6-57-155.5-127C46.7 790.7 0 663 0 541.8c0-194.4 126.4-297.5 250.8-297.5 66.1 0 121.2 43.4 162.7 43.4 39.5 0 101.1-46 176.3-46 28.5 0 130.9 2.6 198.3 99.2zm-234-181.5c31.1-36.9 53.1-88.1 53.1-139.3 0-7.1-.6-14.3-1.9-20.1-50.6 1.9-110.8 33.7-147.1 75.8-28.5 32.4-55.1 83.6-55.1 135.5 0 7.8 1.3 15.6 1.9 18.1 3.2.6 8.4 1.3 13.6 1.3 45.4 0 102.5-30.4 135.5-71.3z"/>
         </svg>
-        K50U 一体中心 <span class="ver-badge">v3.6.2</span>
+        K50U 一体中心 <span class="ver-badge">v3.6.3</span>
       </h1>
       <div class="subtitle">
         <span id="connPill" class="status-pill"><span class="dot"></span><span id="connText">正在连接 KSU...</span></span>
@@ -240,7 +241,7 @@
   <div id="conflictBanner" class="warn-banner">
     <div class="warn-text">
       <strong>检测到旧开机动画冲突：</strong><span id="conflictNames"></span><br/>
-      v3.6.2 已整合开机动画、zz_bootfix 与 zz_doze_unwl，建议一键停用重复旧模块。
+      v3.6.3 已整合开机动画、zz_bootfix 与 zz_doze_unwl，建议一键停用重复旧模块。
     </div>
     <button class="pill-btn active" onclick="disableLegacyBoot()">一键停用</button>
   </div>
@@ -454,10 +455,10 @@
         <div class="app-icon ic-indigo">⏰</div>
         <div class="row-text">
           <div class="row-title">定时睡眠慢充与起床放行</div>
-          <div class="row-desc" id="sleepWinDesc">时段内 <80% 1.5A / ≥80% 1.0A，起床自动放行</div>
+          <div class="row-desc" id="sleepWinDesc">时段内 &lt;80% 1.5A / ≥80% 1.0A，起床自动放行</div>
         </div>
       </div>
-      <div class="segmented" id="segSleepWin">
+      <div class="segmented seg-grid-2" id="segSleepWin">
         <button class="seg-btn active" data-val="off" onclick="setSleepChargeWin('off')">关闭</button>
         <button class="seg-btn" data-val="2300_0630" onclick="setSleepChargeWin('2300_0630')">23:00-06:30</button>
         <button class="seg-btn" data-val="2230_0700" onclick="setSleepChargeWin('2230_0700')">22:30-07:00</button>
@@ -1003,7 +1004,7 @@
   </div>
 
   <div class="footer-note">
-    Apple Ultimate Suite v3.6.2 · Redmi K50 Ultra (diting) · 仅支持 KSU/Magisk App 安装<br/>
+    Apple Ultimate Suite v3.6.3 · Redmi K50 Ultra (diting) · 仅支持 KSU/Magisk App 安装<br/>
     物理插线控充 + 深度省电去广告 + 一键导日志 + 果味全家桶 · 100% 本地离线
   </div>
 </div>
@@ -1203,7 +1204,7 @@ function applyStatusUI(d) {
   document.getElementById("batHealth").textContent = hText;
 
   if (d.bat_health_src === "cycle_cap_node_diverged") {
-    document.getElementById("batSectionTitle").textContent = `控充引擎 v3.6.2（节点 ${d.bat_node_pct}% / ${d.bat_cycles} 次循环，估算仅供参考）`;
+    document.getElementById("batSectionTitle").textContent = `控充引擎 v3.6.3（节点 ${d.bat_node_pct}% / ${d.bat_cycles} 次循环，估算仅供参考）`;
   }
 
   document.getElementById("deviceModel").textContent = d.kernel ? `${d.model} · ${d.kernel.split('-')[0]}` : (d.model || "Redmi K50 Ultra");

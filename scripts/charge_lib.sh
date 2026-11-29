@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# K50U (diting / SM8475 / qcom-battery) Charging & Sensor Library v3.6.2
+# K50U (diting / SM8475 / qcom-battery) Charging & Sensor Library v3.6.3
 
 read_num() {
   _rn=""
@@ -216,7 +216,41 @@ probe_slow_charge_node() {
     mkdir -p "${_scache%/*}" 2>/dev/null
     printf '%s|%s\n' "$_sbid" "${_found:-NONE}" > "${_scache}.tmp.$$" 2>/dev/null && mv -f "${_scache}.tmp.$$" "$_scache" 2>/dev/null || rm -f "${_scache}.tmp.$$" 2>/dev/null
   fi
+  [ -n "$_found" ] && record_slow_boot_max "$_found" "$(read_num "$_found")"
   echo "$_found"
+}
+
+SLOW_MAX_FILE="/data/adb/apple_k50u_toolbox/.slow_node_max"
+
+record_slow_boot_max() {
+  _rm_nd="$1"; _rm_v="$2"
+  [ -n "$_rm_nd" ] && [ "${_rm_v:-0}" -gt 0 ] 2>/dev/null || return 0
+  _rm_bid=$(read_str /proc/sys/kernel/random/boot_id)
+  [ -n "$_rm_bid" ] || return 0
+  _rm_u="uA"
+  [ "$_rm_v" -le 20000 ] && _rm_u="mA"
+  if [ -r "$SLOW_MAX_FILE" ]; then
+    IFS='|' read -r _mb _mn _mv _mu < "$SLOW_MAX_FILE" 2>/dev/null
+    case "$_mv" in ''|*[!0-9]*) _mv=0 ;; esac
+    if [ "$_mb" = "$_rm_bid" ] && [ "$_mn" = "$_rm_nd" ] && [ "$_mv" -ge "$_rm_v" ]; then
+      return 0
+    fi
+  fi
+  [ -d "${SLOW_MAX_FILE%/*}" ] || mkdir -p "${SLOW_MAX_FILE%/*}" 2>/dev/null
+  printf '%s|%s|%s|%s\n' "$_rm_bid" "$_rm_nd" "$_rm_v" "$_rm_u" > "${SLOW_MAX_FILE}.tmp.$$" 2>/dev/null && mv -f "${SLOW_MAX_FILE}.tmp.$$" "$SLOW_MAX_FILE" 2>/dev/null || rm -f "${SLOW_MAX_FILE}.tmp.$$" 2>/dev/null
+}
+
+read_slow_boot_max() {
+  _qm_nd="$1"
+  _bm_val=0; _bm_unit=""
+  [ -r "$SLOW_MAX_FILE" ] || return 0
+  _qm_bid=$(read_str /proc/sys/kernel/random/boot_id)
+  [ -n "$_qm_bid" ] || return 0
+  IFS='|' read -r _mb _mn _mv _mu < "$SLOW_MAX_FILE" 2>/dev/null
+  case "$_mv" in ''|*[!0-9]*) _mv=0 ;; esac
+  if [ "$_mb" = "$_qm_bid" ] && [ "$_mn" = "$_qm_nd" ] && [ "$_mv" -gt 0 ]; then
+    _bm_val="$_mv"; _bm_unit="$_mu"
+  fi
 }
 
 apply_slow_charge_ma() {
@@ -225,19 +259,24 @@ apply_slow_charge_ma() {
   if [ "$ma" -gt 0 ] 2>/dev/null; then
     node=$(probe_slow_charge_node); [ -n "$node" ] || return 1
     cur=$(read_num "$node")
+    record_slow_boot_max "$node" "$cur"
+    read_slow_boot_max "$node"
     _saved_u=""
     _ref_v="$cur"
+    [ "$_bm_val" -gt "$_ref_v" ] 2>/dev/null && _ref_v="$_bm_val"
     if [ -f "$orig" ]; then
       IFS='|' read -r _on _ov _ou < "$orig" 2>/dev/null
       case "$_ov" in ''|*[!0-9]*) _ov=0 ;; esac
       [ "$_ov" -gt "$_ref_v" ] 2>/dev/null && _ref_v="$_ov"
       _saved_u="$_ou"
     fi
-    # P2-3: 仅依据节点原值量级与已存单位判定 uA/mA（删除恒为真的 battery/voltage_now 死代码）
+    # P2-3 + P44c: 优先使用已存单位或开机最高观测基线单位，再按节点原值量级判定 uA/mA
     if [ "$_saved_u" = "mA" ]; then
       unit="mA"
     elif [ "$_saved_u" = "uA" ]; then
       unit="uA"
+    elif [ "$_bm_unit" = "mA" ] || [ "$_bm_unit" = "uA" ]; then
+      unit="$_bm_unit"
     elif [ "$_ref_v" -gt 100000 ]; then
       unit="uA"
     elif [ "$_ref_v" -gt 0 ] && [ "$_ref_v" -le 20000 ]; then
@@ -248,12 +287,15 @@ apply_slow_charge_ma() {
     [ "$unit" = "uA" ] && target=$((ma * 1000)) || target="$ma"
     _created_orig=0
     if [ ! -f "$orig" ]; then
-      # P42a: 若系统原厂(如 mi_thermald)当前已限得比目标更严，绝不反向抬高，也不误存临时低压值为出厂基线
+      # P42a/P43a: 若系统原厂(如 mi_thermald)当前已限得比目标更严，绝不反向抬高，也不误存临时低压值为出厂基线
       if [ "$cur" -gt 0 ] && [ "$target" -ge "$cur" ]; then
         return 2
       fi
+      # P44c: 存还原基线时取 max(cur, boot_max)，防止原厂临时降流污染关闭限流后的满速还原值
+      _save_base="$cur"
+      [ "$_bm_val" -gt "$_save_base" ] 2>/dev/null && _save_base="$_bm_val"
       mkdir -p "${orig%/*}" 2>/dev/null
-      printf '%s|%s|%s\n' "$node" "$cur" "$unit" > "$orig" 2>/dev/null && _created_orig=1
+      printf '%s|%s|%s\n' "$node" "$_save_base" "$unit" > "$orig" 2>/dev/null && _created_orig=1
     else
       if [ "${_ov:-0}" -gt 0 ] && [ "$target" -gt "$_ov" ]; then
         target="$_ov"

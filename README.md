@@ -4,7 +4,7 @@
 > 物理插线控充 + 深度省电去广告 + 果味全家桶美化 + 极客维护，全部塞进一个毛玻璃 WebUI。
 > **100% 本地离线，不联网、不传数据、默认零侵入。**
 
-![version](https://img.shields.io/badge/version-v3.6.2-blue)
+![version](https://img.shields.io/badge/version-v3.6.3-blue)
 ![platform](https://img.shields.io/badge/platform-KernelSU%20%7C%20APatch-green)
 ![device](https://img.shields.io/badge/device-diting%20(K50%20Ultra)-orange)
 ![license](https://img.shields.io/badge/license-MIT-lightgrey)
@@ -281,4 +281,4 @@ A：设计如此。全部 `keep` / `0` 时模块等于只提供 WebUI，不产�
 
 ---
 
-<sub>Apple Ultimate Suite v3.6.2 · Redmi K50 Ultra (diting) · KernelSU WebUI · 100% 本地离线</sub>
+<sub>Apple Ultimate Suite v3.6.3 · Redmi K50 Ultra (diting) · KernelSU WebUI · 100% 本地离线</sub>
