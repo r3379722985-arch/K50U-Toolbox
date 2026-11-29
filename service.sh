@@ -29,6 +29,7 @@ sleep 10
 [ -f "$CONF_FILE" ] && . "$CONF_FILE"
 : "${BOOTFIX_ENABLE:=1}"
 [ "$BOOTFIX_ENABLE" = "1" ] && [ -f "$CONF_DIR/bootfix_tasks.conf" ] && sh "$TOOLBOX" run_bootfix >/dev/null 2>&1
+probe_slow_charge_node >/dev/null 2>&1
 
 if [ -f "$CONF_FILE" ]; then
   . "$CONF_FILE"
