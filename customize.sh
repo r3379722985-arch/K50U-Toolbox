@@ -1,6 +1,6 @@
 #!/system/bin/sh
 ui_print "*************************************************"
-ui_print "  iOS 极客一体中心 · K50U 终极深度优化套件 v3.7.0"
+ui_print "  iOS 极客一体中心 · K50U 终极深度优化套件 v3.7.1"
 ui_print "  控充旁路 + 合一自愈 + 0 ZRAM 优化 + 原声试听   "
 ui_print "*************************************************"
 
@@ -37,7 +37,7 @@ if [ ! -f "$CONF_FILE" ]; then
     ui_print "⚠️ 检测到当前设备为 ${DEV_CODE:-unknown}（非 K50U diting）"
     ui_print "- 为防 1220×2712 开机动画比例异常，已自动关闭内置动画挂载（可在 WebUI 手动开启）"
   fi
-  ui_print "- 已初始化 v3.7.0 零侵入默认配置（不动 ZRAM/视觉档位/Hosts）"
+  ui_print "- 已初始化 v3.7.1 零侵入默认配置（不动 ZRAM/视觉档位/Hosts）"
 else
   _had_tt=0
   grep -q "^THERMAL_TARGET_TEMP=" "$CONF_FILE" && _had_tt=1
@@ -55,7 +55,7 @@ else
       rm -f "$_ctmp" 2>/dev/null
     fi
   fi
-  ui_print "- 已保留现有配置并平滑升级至 v3.7.0"
+  ui_print "- 已保留现有配置并平滑升级至 v3.7.1"
 fi
 
 if [ ! -f "$GAME_PKGS_FILE" ]; then
@@ -158,4 +158,4 @@ set_perm_recursive "$MODPATH" 0 0 0755 0644
 chmod 0755 "$MODPATH/post-fs-data.sh" "$MODPATH/service.sh" "$MODPATH/action.sh" "$MODPATH/uninstall.sh" "$MODPATH/scripts/toolbox.sh" "$MODPATH/scripts/charge_lib.sh"
 [ -f "$MODPATH/bin/k50u_chgd" ] && chmod 0755 "$MODPATH/bin/k50u_chgd"
 [ -d "$MODPATH/system" ] && chcon -R u:object_r:system_file:s0 "$MODPATH/system" 2>/dev/null
-ui_print "✅ v3.7.0 开源旗舰版安装完成！重启后生效。"
+ui_print "✅ v3.7.1 开源旗舰版安装完成！重启后生效。"

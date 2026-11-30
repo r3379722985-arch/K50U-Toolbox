@@ -39,7 +39,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define DAEMON_VERSION      "3.7.0"
+#define DAEMON_VERSION      "3.7.1"
 #define MAX_GAMES           128
 #define MAX_PKG_LEN         128
 #define PI_HIST_LEN         6
@@ -1203,14 +1203,16 @@ static int64_t pi_compute_ma(int temp_deci, int target_c, int64_t now_ms, int64_
 
     *out_prev_i_acc = g_pi.i_acc_ua;
 
+    /* v3.7.1：先把节点真实值读出来，后面两处积分重同步都要用 */
+    const char *cur_node = probe_slow_charge_node();
+    int64_t cur_raw = (cur_node && cur_node[0]) ? read_num_file(cur_node) : 0;
+    int64_t cur_ma = (cur_raw > 0) ? (g_slow_is_ua ? cur_raw / 1000 : cur_raw) : max_ma;
+    if (cur_ma > max_ma || cur_ma < min_ma) cur_ma = max_ma;
+
     if (!g_pi.active) {
         if (temp_deci < target_deci - 15) {
             return 0;
         }
-        const char *node = probe_slow_charge_node();
-        int64_t cur_raw = (node && node[0]) ? read_num_file(node) : 0;
-        int64_t cur_ma = (cur_raw > 0) ? (g_slow_is_ua ? cur_raw / 1000 : cur_raw) : max_ma;
-        if (cur_ma > max_ma || cur_ma < min_ma) cur_ma = max_ma;
 
         g_pi.active = true;
         g_pi.has_written = false;
@@ -1222,6 +1224,29 @@ static int64_t pi_compute_ma(int temp_deci, int target_c, int64_t now_ms, int64_
         g_pi.last_step_ms = now_ms - g_pi_period_ms;
         g_pi.hist_cnt = 0;
         pi_push_hist(temp_deci, now_ms);
+        *out_prev_i_acc = g_pi.i_acc_ua;
+    } else if (g_pi.last_target_c != target_c) {
+        /* v3.7.1 修复①：目标温度一变就用当前节点值重播种积分。
+           v3.7.0 沿用旧目标下可能已饱和到 max 的积分，换目标后第一脚指令
+           高于节点现值 -> apply_slow_charge_ma() 判 yield 并把积分冻结，
+           于是永远降不到现值以下，PI 全程不接管（真机 36℃ 不限流即此因）。 */
+        g_pi.last_target_c = target_c;
+        g_pi.i_acc_ua = cur_ma * 1000LL;
+        g_pi.last_out_ma = cur_ma;
+        g_pi.last_written_ma = cur_ma;
+        g_pi.has_written = false;
+        g_pi.yielded = false;
+        g_pi.last_step_ms = now_ms - g_pi_period_ms;
+        g_pi.hist_cnt = 0;
+        pi_push_hist(temp_deci, now_ms);
+        *out_prev_i_acc = g_pi.i_acc_ua;
+    } else if (!g_slow_owned && cur_ma > 0 && cur_ma * 1000LL < g_pi.i_acc_ua) {
+        /* v3.7.1 修复②：还没真正写成功过、节点却被驱动/系统压低了
+           （常见于插线瞬间 6A 预协商值回落到 2A）——此时积分只是估算，
+           直接与真实值重同步，否则又会踩进 yield 冻结。 */
+        g_pi.i_acc_ua = cur_ma * 1000LL;
+        if (g_pi.last_out_ma > cur_ma) g_pi.last_out_ma = cur_ma;
+        g_pi.last_written_ma = cur_ma;
         *out_prev_i_acc = g_pi.i_acc_ua;
     }
 
