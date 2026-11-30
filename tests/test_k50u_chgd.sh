@@ -74,7 +74,12 @@ atomic_conf() {
        --cmd-log "$CMDLOG" --pi-period-ms 100 --unplug-debounce-ms 200 \
        --test-mode --no-netlink &
 DAEMON_PID=$!
-sleep 0.2
+# 固定 sleep 在 ASan 构建下会因冷启动变慢而误判，改为轮询等待基线落盘（最长 5s）
+for _ in $(seq 1 100); do
+  [ -f "$CONF/.slow_node_max" ] && grep -q "6000000|uA" "$CONF/.slow_node_max" && break
+  kill -0 "$DAEMON_PID" 2>/dev/null || fail "daemon 启动后立即退出（疑似崩溃/ASan 报错）"
+  sleep 0.05
+done
 
 grep -q "6000000|uA" "$CONF/.slow_node_max" || fail ".slow_node_max missing 6000000|uA"
 pass "1. 冷态 .slow_node_max 满速基线捕获 (6000000 uA)"
