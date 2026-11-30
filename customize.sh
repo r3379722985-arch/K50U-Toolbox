@@ -1,6 +1,6 @@
 #!/system/bin/sh
 ui_print "*************************************************"
-ui_print "  iOS 极客一体中心 · K50U 终极深度优化套件 v3.6.4"
+ui_print "  iOS 极客一体中心 · K50U 终极深度优化套件 v3.7.0"
 ui_print "  控充旁路 + 合一自愈 + 0 ZRAM 优化 + 原声试听   "
 ui_print "*************************************************"
 
@@ -15,7 +15,7 @@ GAME_PKGS_FILE="$CONF_DIR/game_pkgs.list"
 ART_PKGS_FILE="$CONF_DIR/art_pkgs.list"
 mkdir -p "$CUSTOM_SOUNDS" "$CONF_DIR/custom_emoji"
 
-DEFAULTS="BOOTANIM_ENABLE=1 CHARGE_LIMIT=0 CHARGE_BACKEND=auto THERMAL_GUARD=0 THERMAL_BYPASS_TEMP=0 GAME_BYPASS=0 BYPASS_FORCE=0 BYPASS_NOTIFY=0 SLOW_CHARGE_MA=0 OVERRIDE_FULL=0 ACTION_MODE=lock LOW_BAT_GUARD=0 BOOTFIX_ENABLE=1 REFRESH_MODE=keep ANIM_SCALE=keep HAPTIC_MODE=keep IOS_SOUND=1 CUSTOM_EMOJI=0 HYPER_BLUR=0 TCP_CC=keep TCP_TUNE=0 IO_SCHED=keep WIFI_NOSLEEP=0 DNS_MODE=keep DOZE_MODE=keep LOGD_SILENCE=0 WQ_POWER_EFF=0 TELEMETRY_KILL=0 GMS_DOZE=0 ADBLOCK_HOSTS=0 STEP_THERMAL_LIMIT=0 SLEEP_CHARGE_WIN=off"
+DEFAULTS="BOOTANIM_ENABLE=1 CHARGE_LIMIT=0 CHARGE_BACKEND=auto THERMAL_GUARD=0 THERMAL_BYPASS_TEMP=0 GAME_BYPASS=0 BYPASS_FORCE=0 BYPASS_NOTIFY=0 SLOW_CHARGE_MA=0 OVERRIDE_FULL=0 ACTION_MODE=lock LOW_BAT_GUARD=0 BOOTFIX_ENABLE=1 REFRESH_MODE=keep ANIM_SCALE=keep HAPTIC_MODE=keep IOS_SOUND=1 CUSTOM_EMOJI=0 HYPER_BLUR=0 TCP_CC=keep TCP_TUNE=0 IO_SCHED=keep WIFI_NOSLEEP=0 DNS_MODE=keep DOZE_MODE=keep LOGD_SILENCE=0 WQ_POWER_EFF=0 TELEMETRY_KILL=0 GMS_DOZE=0 ADBLOCK_HOSTS=0 STEP_THERMAL_LIMIT=0 THERMAL_TARGET_TEMP=0 SLEEP_CHARGE_WIN=off"
 
 DEV_CODE=$(getprop ro.product.device 2>/dev/null)
 [ -z "$DEV_CODE" ] && DEV_CODE=$(getprop ro.product.vendor.device 2>/dev/null)
@@ -37,13 +37,25 @@ if [ ! -f "$CONF_FILE" ]; then
     ui_print "⚠️ 检测到当前设备为 ${DEV_CODE:-unknown}（非 K50U diting）"
     ui_print "- 为防 1220×2712 开机动画比例异常，已自动关闭内置动画挂载（可在 WebUI 手动开启）"
   fi
-  ui_print "- 已初始化 v3.6.4 零侵入默认配置（不动 ZRAM/视觉档位/Hosts）"
+  ui_print "- 已初始化 v3.7.0 零侵入默认配置（不动 ZRAM/视觉档位/Hosts）"
 else
+  _had_tt=0
+  grep -q "^THERMAL_TARGET_TEMP=" "$CONF_FILE" && _had_tt=1
   for kv in $DEFAULTS; do
     key="${kv%%=*}"
     grep -q "^${key}=" "$CONF_FILE" || echo "$kv" >> "$CONF_FILE"
   done
-  ui_print "- 已保留现有配置并平滑升级至 v3.6.4"
+  if [ "$_had_tt" = "0" ] && grep -q "^STEP_THERMAL_LIMIT=1$" "$CONF_FILE"; then
+    _ctmp="${CONF_FILE}.tmp.$$"
+    sed 's/^THERMAL_TARGET_TEMP=.*/THERMAL_TARGET_TEMP=38/; s/^STEP_THERMAL_LIMIT=.*/STEP_THERMAL_LIMIT=0/' "$CONF_FILE" > "$_ctmp" 2>/dev/null
+    if [ -s "$_ctmp" ]; then
+      mv -f "$_ctmp" "$CONF_FILE" 2>/dev/null
+      ui_print "- 已将旧版三档阶梯温控平滑迁移为 PI 38℃ 恒温闭环控流"
+    else
+      rm -f "$_ctmp" 2>/dev/null
+    fi
+  fi
+  ui_print "- 已保留现有配置并平滑升级至 v3.7.0"
 fi
 
 if [ ! -f "$GAME_PKGS_FILE" ]; then
@@ -144,5 +156,6 @@ done
 
 set_perm_recursive "$MODPATH" 0 0 0755 0644
 chmod 0755 "$MODPATH/post-fs-data.sh" "$MODPATH/service.sh" "$MODPATH/action.sh" "$MODPATH/uninstall.sh" "$MODPATH/scripts/toolbox.sh" "$MODPATH/scripts/charge_lib.sh"
+[ -f "$MODPATH/bin/k50u_chgd" ] && chmod 0755 "$MODPATH/bin/k50u_chgd"
 [ -d "$MODPATH/system" ] && chcon -R u:object_r:system_file:s0 "$MODPATH/system" 2>/dev/null
-ui_print "✅ v3.6.4 开源旗舰版安装完成！重启后生效。"
+ui_print "✅ v3.7.0 开源旗舰版安装完成！重启后生效。"
