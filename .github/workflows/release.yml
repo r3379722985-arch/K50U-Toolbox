@@ -39,9 +39,13 @@ jobs:
       - name: Build host binary & run automated regression suite (O2 + ASan/UBSan)
         run: |
           mkdir -p build
-          gcc -O2 -Wall -Wextra -Werror -Wformat-truncation=2 -std=c11 -o build/k50u_chgd_host native/k50u_chgd.c
+          DV="$(awk -F= '/^version=/{print $2}' module.prop | tr -d '\r' | sed 's/^v//')"
+          DEF="-DDAEMON_VERSION=\"$DV\""
+          echo "daemon version injected: $DV"
+          gcc $DEF -O2 -Wall -Wextra -Werror -Wformat-truncation=2 -std=c11 -o build/k50u_chgd_host native/k50u_chgd.c
+          [ "$(./build/k50u_chgd_host --version)" = "k50u_chgd $DV" ] || { echo "❌ DAEMON_VERSION 与 module.prop 不一致"; exit 1; }
           bash tests/test_k50u_chgd.sh build/k50u_chgd_host
-          gcc -O1 -g -Wall -Wextra -Werror -Wformat-truncation=2 -std=c11 -fsanitize=address,undefined -o build/k50u_chgd_asan native/k50u_chgd.c
+          gcc $DEF -O1 -g -Wall -Wextra -Werror -Wformat-truncation=2 -std=c11 -fsanitize=address,undefined -o build/k50u_chgd_asan native/k50u_chgd.c
           bash tests/test_k50u_chgd.sh build/k50u_chgd_asan
 
       - name: Install Zig (bundled musl cross toolchain, CDN 快)
@@ -56,7 +60,10 @@ jobs:
       - name: Cross-compile static aarch64 binary (bin/k50u_chgd)
         run: |
           mkdir -p bin
-          zig cc -target aarch64-linux-musl -O2 -static -s -std=c11 -Wall -Wextra -Werror \
+          DV="$(awk -F= '/^version=/{print $2}' module.prop | tr -d '\r' | sed 's/^v//')"
+          DEF="-DDAEMON_VERSION=\"$DV\""
+          echo "daemon version injected: $DV"
+          zig cc $DEF -target aarch64-linux-musl -O2 -static -s -std=c11 -Wall -Wextra -Werror \
             -fno-asynchronous-unwind-tables -Wl,--gc-sections \
             -o bin/k50u_chgd native/k50u_chgd.c
           chmod 0755 bin/k50u_chgd
