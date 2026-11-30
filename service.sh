@@ -12,7 +12,7 @@ mkdir -p "$CONF_DIR" 2>/dev/null
 if [ -f "$PID_FILE" ]; then
   _oldp=$(cat "$PID_FILE" 2>/dev/null | tr -dc '0-9')
   if [ -n "$_oldp" ] && [ "$_oldp" != "$$" ] && kill -0 "$_oldp" 2>/dev/null; then
-    if tr '\0' ' ' < "/proc/$_oldp/cmdline" 2>/dev/null | grep -q "apple_k50u_toolbox/service.sh"; then
+    if tr '\0' ' ' < "/proc/$_oldp/cmdline" 2>/dev/null | grep -qE "apple_k50u_toolbox/service\.sh|k50u_chgd"; then
       kill "$_oldp" 2>/dev/null
       sleep 1
       kill -0 "$_oldp" 2>/dev/null && kill -9 "$_oldp" 2>/dev/null
@@ -80,6 +80,13 @@ is_game_foreground() {
   echo 0
 }
 
+# v3.7.0 单 PID 原地 exec 切换至纯 C 事件驱动守护；二进制缺失或不可执行时无缝回退纯 Shell 守护
+NATIVE_CHGD="$MODDIR/bin/k50u_chgd"
+if [ -x "$NATIVE_CHGD" ] && "$NATIVE_CHGD" --version >/dev/null 2>&1; then
+  trap - EXIT INT TERM HUP
+  exec "$NATIVE_CHGD" --conf-dir "$CONF_DIR" --toolbox "$TOOLBOX"
+fi
+
 PAUSED=0; PAUSE_CAUSE=""; UNPLUG_STREAK=0; LOW_BAT_ACTIVE=0; SAVED_REFRESH=""
 
 while true; do
@@ -89,7 +96,7 @@ while true; do
   fi
   CHARGE_LIMIT=0; CHARGE_BACKEND=auto; THERMAL_GUARD=0; THERMAL_BYPASS_TEMP=0
   GAME_BYPASS=0; BYPASS_FORCE=0; BYPASS_NOTIFY=0; SLOW_CHARGE_MA=0
-  OVERRIDE_FULL=0; LOW_BAT_GUARD=0; REFRESH_MODE=keep; STEP_THERMAL_LIMIT=0; SLEEP_CHARGE_WIN=off
+  OVERRIDE_FULL=0; LOW_BAT_GUARD=0; REFRESH_MODE=keep; STEP_THERMAL_LIMIT=0; THERMAL_TARGET_TEMP=0; SLEEP_CHARGE_WIN=off
   [ -f "$CONF_FILE" ] && . "$CONF_FILE"
 
   if [ "$(is_cable_attached)" = "0" ]; then
@@ -134,7 +141,7 @@ while true; do
 
   cap=$(read_num /sys/class/power_supply/battery/capacity)
   temp=$(read_num /sys/class/power_supply/battery/temp)
-  apply_smart_slow_charge "$SLOW_CHARGE_MA" "$STEP_THERMAL_LIMIT" "$SLEEP_CHARGE_WIN" "$cap" "$temp" "$OVERRIDE_FULL"
+  apply_smart_slow_charge "$SLOW_CHARGE_MA" "$STEP_THERMAL_LIMIT" "$SLEEP_CHARGE_WIN" "$cap" "$temp" "$OVERRIDE_FULL" "$THERMAL_TARGET_TEMP"
 
   # P36b: 插线低电 ≤ 15% 强制防关机红线（保留 43℃ 紧急电池安全温控）
   if [ "$cap" -gt 0 ] && [ "$cap" -le 15 ]; then
@@ -217,7 +224,7 @@ while true; do
     [ "$CHARGE_LIMIT" -gt 0 ] 2>/dev/null && [ "$cap" -ge $((CHARGE_LIMIT - 8)) ] && near_thr=1
     [ "$THERMAL_BYPASS_TEMP" -gt 0 ] 2>/dev/null && [ "$temp" -ge $(( (THERMAL_BYPASS_TEMP - 2) * 10 )) ] && near_thr=1
     [ "$THERMAL_GUARD" = "1" ] && [ "$temp" -ge 390 ] && near_thr=1
-    [ "$STEP_THERMAL_LIMIT" = "1" ] && [ "$temp" -ge 350 ] && near_thr=1
+    { [ "$STEP_THERMAL_LIMIT" = "1" ] || [ "${THERMAL_TARGET_TEMP:-0}" -gt 0 ] 2>/dev/null; } && [ "$temp" -ge 340 ] && near_thr=1
     [ "$PAUSED" = "1" ] && [ "$PAUSE_CAUSE" != "limit" ] && near_thr=1
     if [ "$PAUSED" = "1" ] && [ "$PAUSE_CAUSE" = "limit" ] && [ "$scr_on" = "0" ]; then
       sleep 20
@@ -230,6 +237,6 @@ while true; do
     if ! is_charge_test_locked; then
       [ "$PAUSED" = "1" ] || [ "$(is_charge_paused_owned)" = "1" ] && { resume_all_charging; PAUSED=0; PAUSE_CAUSE=""; }
     fi
-    if [ "$STEP_THERMAL_LIMIT" = "1" ] && [ "$temp" -ge 350 ]; then sleep 10; else sleep 20; fi
+    if { [ "$STEP_THERMAL_LIMIT" = "1" ] || [ "${THERMAL_TARGET_TEMP:-0}" -gt 0 ] 2>/dev/null; } && [ "$temp" -ge 340 ]; then sleep 10; else sleep 20; fi
   fi
 done

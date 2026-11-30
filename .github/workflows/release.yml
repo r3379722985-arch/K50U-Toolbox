@@ -1,0 +1,97 @@
+name: Build, Test & Release K50U-Toolbox
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Shell syntax & hard-redline audit
+        run: |
+          for f in customize.sh post-fs-data.sh service.sh action.sh uninstall.sh scripts/charge_lib.sh scripts/toolbox.sh; do
+            sh -n "$f"
+          done
+          if [ -d "system/media" ]; then
+            echo "❌ REDLINE VIOLATION: system/media must never exist" && exit 1
+          fi
+          if grep -rn "advanced_visual_release=3" . --exclude-dir=.git --exclude-dir=.github; then
+            echo "❌ REDLINE VIOLATION: advanced_visual_release downgrade detected" && exit 1
+          fi
+
+      - name: Build host binary & run automated regression suite (O2 + ASan/UBSan)
+        run: |
+          mkdir -p build
+          gcc -O2 -Wall -Wextra -Werror -Wformat-truncation=2 -std=c11 -o build/k50u_chgd_host native/k50u_chgd.c
+          bash tests/test_k50u_chgd.sh build/k50u_chgd_host
+          gcc -O1 -g -Wall -Wextra -Werror -Wformat-truncation=2 -std=c11 -fsanitize=address,undefined -o build/k50u_chgd_asan native/k50u_chgd.c
+          bash tests/test_k50u_chgd.sh build/k50u_chgd_asan
+
+      - name: Cache aarch64-linux-musl cross toolchain
+        id: cache-musl
+        uses: actions/cache@v4
+        with:
+          path: /tmp/aarch64-linux-musl-cross
+          key: musl-cross-aarch64-v1
+
+      - name: Download aarch64-linux-musl-cross toolchain
+        if: steps.cache-musl.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp
+          curl -fSL --retry 3 https://musl.cc/aarch64-linux-musl-cross.tgz -o /tmp/musl.tgz
+          tar -xzf /tmp/musl.tgz -C /tmp
+          rm -f /tmp/musl.tgz
+
+      - name: Cross-compile static aarch64 binary (bin/k50u_chgd)
+        run: |
+          export PATH="/tmp/aarch64-linux-musl-cross/bin:$PATH"
+          mkdir -p bin
+          aarch64-linux-musl-gcc -O2 -static -s -Wall -Wextra -Werror -std=c11 \
+            -fno-asynchronous-unwind-tables -Wl,--gc-sections \
+            -o bin/k50u_chgd native/k50u_chgd.c
+          chmod 0755 bin/k50u_chgd
+          file bin/k50u_chgd | tee /tmp/elf_info.txt
+          grep -q "ARM aarch64" /tmp/elf_info.txt
+          grep -q "statically linked" /tmp/elf_info.txt
+          ls -lh bin/k50u_chgd
+
+      - name: Package KernelSU Module ZIP
+        id: pkg
+        run: |
+          VER=$(awk -F= '/^version=/{print $2}' module.prop | tr -d '\r\n')
+          ZIP="Apple_iOS_Ultimate_K50U_HyperOS4_KSU_${VER}_release.zip"
+          zip -r9 "$ZIP" \
+            module.prop customize.sh post-fs-data.sh service.sh action.sh uninstall.sh \
+            bin/k50u_chgd scripts/ webroot/ assets/ audio_pack/
+          grep -q '^updateJson=' module.prop || { echo "❌ module.prop missing updateJson"; exit 1; }
+          grep -q "$ZIP" update.json || { echo "❌ update.json zipUrl mismatch with $ZIP"; exit 1; }
+          sha256sum "$ZIP" > "${ZIP}.sha256"
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: k50u-toolbox-${{ steps.pkg.outputs.ver }}
+          path: |
+            ${{ steps.pkg.outputs.zip }}
+            ${{ steps.pkg.outputs.zip }}.sha256
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ steps.pkg.outputs.zip }}
+            ${{ steps.pkg.outputs.zip }}.sha256
+          generate_release_notes: true

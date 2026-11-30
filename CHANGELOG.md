@@ -1,5 +1,16 @@
 # 更新日志
 
+## v3.7.0（2026-11-30）
+
+**架构升级：纯 C 事件驱动单进程守护 + PI 恒温闭环控流**
+
+- 新增 `native/k50u_chgd.c`：单进程 `poll()` 事件循环，netlink `power_supply` uevent + `inotify` 配置热加载 + `signalfd` 信号统一处理；拔线待命走 `poll(-1)`，不再按秒轮询
+- `service.sh` 在 `bin/k50u_chgd` 可执行时原地 `exec` 切换（切换前清空 trap）；二进制缺失或不可执行时无缝回退纯 Shell 守护，行为与 v3.6.4 一致
+- 新增「PI 恒温闭环控流」（WebUI 独立开关，默认关闭）：整数定点 PI + 温升斜率前馈，180mA 死区、50mA 步进取整、非对称斜率钳位、抗积分饱和（含 mi_thermald 让行）
+- `scripts/charge_lib.sh` 新增守护模式识别（`native_c` / `shell`）与 `notify_native_daemon`；改动存档包列表时通知守护热重载
+- CI 改用 `.github/workflows/release.yml`（替换 `build.yml`）：shell 语法 + 红线审计 → 宿主编译 + ASan/UBSan 回归 → 交叉编译静态 aarch64 → 打包并按 tag 发布
+- 版本号同步至 v3.7.0 / versionCode 53
+
 ## v3.6.4（2026-11-29）
 
 **v3.6.3 真机验收最后 1 条 P3 闭环 + 开机冷态满速基线预热**

@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# K50U (diting / SM8475 / qcom-battery) Charging & Sensor Library v3.6.4
+# K50U (diting / SM8475 / qcom-battery) Charging & Sensor Library v3.7.0
 
 read_num() {
   _rn=""
@@ -453,6 +453,58 @@ resolve_step_thermal_ma() {
   fi
 }
 
+DAEMON_PID_FILE="/data/adb/apple_k50u_toolbox/daemon.pid"
+
+get_daemon_mode() {
+  _dp=""
+  [ -f "$DAEMON_PID_FILE" ] && _dp=$(cat "$DAEMON_PID_FILE" 2>/dev/null | tr -dc '0-9')
+  if [ -n "$_dp" ] && kill -0 "$_dp" 2>/dev/null; then
+    _cmd=$(tr '\0' ' ' < "/proc/$_dp/cmdline" 2>/dev/null)
+    case "$_cmd" in
+      *k50u_chgd*) echo "native_c"; return 0 ;;
+      *apple_k50u_toolbox/service.sh*) echo "shell_fallback"; return 0 ;;
+    esac
+  fi
+  echo "offline"
+  return 1
+}
+
+is_native_daemon_alive() {
+  [ "$(get_daemon_mode)" = "native_c" ]
+}
+
+notify_native_daemon() {
+  _dp=""
+  [ -f "$DAEMON_PID_FILE" ] && _dp=$(cat "$DAEMON_PID_FILE" 2>/dev/null | tr -dc '0-9')
+  if [ -n "$_dp" ] && kill -0 "$_dp" 2>/dev/null && tr '\0' ' ' < "/proc/$_dp/cmdline" 2>/dev/null | grep -q "k50u_chgd"; then
+    kill -USR1 "$_dp" 2>/dev/null || true
+  fi
+}
+
+resolve_step_thermal_ma_target() {
+  _t="$1"; _prev_l="${2:-0}"; _tgt="${3:-38}"
+  case "$_t" in ''|*[!0-9-]*) echo 0; return 0 ;; esac
+  case "$_tgt" in 36|37|38|39) ;; *) _tgt=38 ;; esac
+  _hi=$(( (_tgt + 2) * 10 ))
+  _mid=$(( _tgt * 10 ))
+  _lo=$(( (_tgt - 2) * 10 ))
+  if [ "$_t" -ge "$_hi" ]; then
+    echo 1000
+  elif [ "$_t" -ge $((_hi - 10)) ]; then
+    [ "$_prev_l" = "1000" ] && echo 1000 || echo 1500
+  elif [ "$_t" -ge "$_mid" ]; then
+    echo 1500
+  elif [ "$_t" -ge $((_mid - 10)) ]; then
+    case "$_prev_l" in 1000|1500) echo 1500 ;; *) echo 2500 ;; esac
+  elif [ "$_t" -ge "$_lo" ]; then
+    echo 2500
+  elif [ "$_t" -ge $((_lo - 10)) ]; then
+    case "$_prev_l" in 1000|1500|2500) echo 2500 ;; *) echo 0 ;; esac
+  else
+    echo 0
+  fi
+}
+
 ACTIVE_SLOW_FILE="/data/adb/apple_k50u_toolbox/.active_slow_ma"
 
 read_active_slow_ma() {
@@ -481,6 +533,7 @@ apply_smart_slow_charge() {
   _cap="${4:-0}"
   _temp="${5:-0}"
   _ov="${6:-0}"
+  _tgt_c="${7:-0}"
 
   if [ "$_ov" = "1" ]; then
     if [ -f "/data/adb/apple_k50u_toolbox/.orig_charge_limit" ]; then
@@ -517,13 +570,19 @@ apply_smart_slow_charge() {
     rm -f "$SLEEP_SLOW_OWNED" 2>/dev/null
   fi
 
-  # 3. 柔性阶梯温控限流（每档带 1℃ 迟滞防抖：40℃→1.0A / 38℃→1.5A / 36℃→2.5A / <35℃ 回落）
-  if [ "$_step_en" = "1" ]; then
+  # 3. 温控限流（Shell 回退路径按 THERMAL_TARGET_TEMP 动态偏移阶梯，兼容旧 STEP_THERMAL_LIMIT=1 -> 38℃）
+  _eff_tgt=0
+  if [ "${_tgt_c:-0}" -gt 0 ] 2>/dev/null; then
+    _eff_tgt="$_tgt_c"
+  elif [ "$_step_en" = "1" ]; then
+    _eff_tgt=38
+  fi
+  if [ "$_eff_tgt" -gt 0 ]; then
     if [ "$_low_exempt" = "1" ] && [ "$_temp" -lt 400 ] 2>/dev/null; then
       write_step_therm_level 0
     else
       _prev_step=$(read_step_therm_level)
-      _step_ma=$(resolve_step_thermal_ma "$_temp" "$_prev_step")
+      _step_ma=$(resolve_step_thermal_ma_target "$_temp" "$_prev_step" "$_eff_tgt")
       write_step_therm_level "$_step_ma"
       if [ "$_step_ma" -gt 0 ]; then
         if [ "$_desired_ma" -eq 0 ] || [ "$_step_ma" -lt "$_desired_ma" ]; then

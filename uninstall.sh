@@ -2,7 +2,7 @@
 # P3-1: 先终止运行中的控充守护进程，防止删完配置目录后继续空转写节点
 _dp=""
 [ -f "/data/adb/apple_k50u_toolbox/daemon.pid" ] && _dp=$(cat "/data/adb/apple_k50u_toolbox/daemon.pid" 2>/dev/null | tr -dc '0-9')
-if [ -n "$_dp" ] && kill -0 "$_dp" 2>/dev/null && tr '\0' ' ' < "/proc/$_dp/cmdline" 2>/dev/null | grep -q "apple_k50u_toolbox/service.sh"; then
+if [ -n "$_dp" ] && kill -0 "$_dp" 2>/dev/null && tr '\0' ' ' < "/proc/$_dp/cmdline" 2>/dev/null | grep -qE "apple_k50u_toolbox/service\.sh|k50u_chgd"; then
   kill "$_dp" 2>/dev/null
   sleep 1
   kill -0 "$_dp" 2>/dev/null && kill -9 "$_dp" 2>/dev/null
@@ -10,7 +10,7 @@ fi
 for _pdir in /proc/[0-9]*; do
   _pid="${_pdir##*/}"
   [ "$_pid" = "$$" ] && continue
-  if tr '\0' ' ' < "$_pdir/cmdline" 2>/dev/null | grep -q "apple_k50u_toolbox/service.sh"; then
+  if tr '\0' ' ' < "$_pdir/cmdline" 2>/dev/null | grep -qE "apple_k50u_toolbox/service\.sh|k50u_chgd"; then
     kill "$_pid" 2>/dev/null
     sleep 1
     kill -0 "$_pid" 2>/dev/null && kill -9 "$_pid" 2>/dev/null
