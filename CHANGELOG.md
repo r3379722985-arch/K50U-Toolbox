@@ -1,5 +1,19 @@
 # 更新日志
 
+## v3.7.2（2026-11-30）
+
+**修复「睡眠充电窗口」在本地白天误判命中（musl 静态二进制时区丢失）**
+
+- 修复（P1）：C 守护由 zig 交叉编译为 `aarch64-linux-musl` 静态二进制，Android 上没有 `/etc/localtime`，
+  musl 的 `localtime()` 静默退回 UTC。用户开启「睡眠充电窗口 23:00–06:30」后，北京时间 07:00–14:30
+  恰好落在 UTC 23:00–06:30 内 → 窗口被误判命中，充电被压到 1000mA（真机实测：`.daemon_state=active|1700`
+  但节点 `constant_charge_current=1000000`，`.sleep_slow_owned` 从开机起一直存在）
+- 修复：`scripts/charge_lib.sh` 新增 `k50u_export_tz()`，按系统 `date +%z` 推导 POSIX TZ 串（如 `UTC-8`）
+  并导出；`service.sh` 在 exec 原生守护前调用，C 守护与 Shell 回退统一按本地时区判断时间窗
+- 新增 `tests/test_tz_export.sh` 回归：东八区/西五区/半时区/零时区、已设 TZ 不被覆盖、非法 `%z` 不乱猜
+- 真机验证：`TZ=UTC-8` 重启守护后 `.sleep_slow_owned` 立即清除、窗口不再误判；无 TZ 时 100% 复现
+- 版本号同步至 v3.7.2 / versionCode 55
+
 ## v3.7.1（2026-11-30）
 
 **修复 PI 恒温闭环真机不接管（yield 冻结死锁）**
