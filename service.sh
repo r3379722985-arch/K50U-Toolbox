@@ -80,7 +80,7 @@ is_game_foreground() {
   echo 0
 }
 
-# v3.7.0 单 PID 原地 exec 切换至纯 C 事件驱动守护；二进制缺失或不可执行时无缝回退纯 Shell 守护
+# v3.7.1 单 PID 原地 exec 切换至纯 C 事件驱动守护；二进制缺失或不可执行时无缝回退纯 Shell 守护
 NATIVE_CHGD="$MODDIR/bin/k50u_chgd"
 if [ -x "$NATIVE_CHGD" ] && "$NATIVE_CHGD" --version >/dev/null 2>&1; then
   trap - EXIT INT TERM HUP

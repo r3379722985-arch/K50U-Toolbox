@@ -350,4 +350,43 @@ CUR_MIG=$(cat "$SYSFS/class/power_supply/battery/constant_charge_current")
 [ "$CUR_MIG" -lt 6000000 ] || fail "Legacy STEP_THERMAL_LIMIT=1 did not map to 38C PI (got $CUR_MIG)"
 pass "19. P1 回归：旧版 STEP_THERMAL_LIMIT=1 无缝兼容映射至 38℃ PI 闭环"
 
-echo "🎉 全部 19 项自动化回归测试通过！"
+# 20. P1 回归：真机 v3.7.0 实测缺陷——插线瞬间 6A 预协商值回落到 2A 后，
+#     目标温度一旦变更，PI 必须立刻接管限流，不能卡在 yield 冻结里空转。
+kill "$DAEMON_PID" 2>/dev/null || true
+wait "$DAEMON_PID" 2>/dev/null || true
+DAEMON_PID=""
+cat << 'EOF' > "$CONF/config.conf"
+CHARGE_LIMIT=0
+CHARGE_BACKEND=auto
+THERMAL_GUARD=1
+THERMAL_BYPASS_TEMP=0
+THERMAL_TARGET_TEMP=38
+GAME_BYPASS=0
+BYPASS_FORCE=0
+BYPASS_NOTIFY=0
+SLOW_CHARGE_MA=0
+OVERRIDE_FULL=0
+LOW_BAT_GUARD=0
+REFRESH_MODE=keep
+SLEEP_CHARGE_WIN=off
+EOF
+rm -f "$CONF/.orig_charge_limit" "$CONF/.active_slow_ma"
+echo "374" > "$SYSFS/class/power_supply/battery/temp"
+echo "6000000" > "$SYSFS/class/power_supply/battery/constant_charge_current"
+"$BIN" --sysfs-root "$SYSFS" --conf-dir "$CONF" --proc-root "$PROC"        --cmd-log "$CMDLOG" --pi-period-ms 100 --unplug-debounce-ms 200        --test-mode --no-netlink &
+DAEMON_PID=$!
+sleep 0.3
+echo "2000000" > "$SYSFS/class/power_supply/battery/constant_charge_current"
+sleep 0.3
+atomic_conf "THERMAL_TARGET_TEMP" "36"
+CUR_NOW=2000000
+for _ in $(seq 1 40); do
+  CUR_NOW=$(cat "$SYSFS/class/power_supply/battery/constant_charge_current")
+  [ "$CUR_NOW" -lt 2000000 ] && break
+  sleep 0.05
+done
+[ "$CUR_NOW" -lt 2000000 ] || fail "PI 未能在目标变更后接管限流（节点仍 $CUR_NOW，疑似 yield 冻结回归）"
+grep -q "^active|" "$CONF/.daemon_state" || fail "PI 接管后状态未进入 active（got $(cat "$CONF/.daemon_state")）"
+pass "20. P1 回归：节点 6A→2A 回落 + 目标变更后 PI 立即接管限流 ($CUR_NOW uA)"
+
+echo "🎉 全部 20 项自动化回归测试通过！"
