@@ -1,7 +1,7 @@
 id=apple_k50u_toolbox
 name=iOS 极客一体中心 · K50U 终极深度优化套件
-version=v3.7.2
-versionCode=55
+version=v3.7.3
+versionCode=56
 author=Custom-K50U
-description=【v3.7.2 架构旗舰版】纯 C 事件驱动单进程守护 (Netlink+inotify 拔线0轮询) + 整数PI与温升斜率前馈恒温控流 + 物理插线控充/游戏旁路 + 无损吸收开机自愈/google.xml + 0 ZRAM纯物理运存整理 + 18组iOS拟真音效 + 白苹果开机动画 + 毛玻璃WebUI。默认零侵入，双重硬避让Frosty/YH_hosts，支持无缝回退Shell守护。
+description=【v3.7.3 架构旗舰版】纯 C 事件驱动单进程守护 (Netlink+inotify 拔线0轮询) + 整数PI与温升斜率前馈恒温控流 + 物理插线控充/游戏旁路 + 无损吸收开机自愈/google.xml + 0 ZRAM纯物理运存整理 + 18组iOS拟真音效 + 白苹果开机动画 + 毛玻璃WebUI。默认零侵入，双重硬避让Frosty/YH_hosts，支持无缝回退Shell守护。
 updateJson=https://raw.githubusercontent.com/r3379722985-arch/K50U-Toolbox/main/update.json

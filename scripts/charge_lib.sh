@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# K50U (diting / SM8475 / qcom-battery) Charging & Sensor Library v3.7.2
+# K50U (diting / SM8475 / qcom-battery) Charging & Sensor Library v3.7.3
 
 read_num() {
   _rn=""
@@ -19,7 +19,7 @@ read_num() {
 
 _CR=$(printf '\r')
 
-# v3.7.2：C 守护是 zig 交叉编译的静态 musl 二进制，Android 上不存在 /etc/localtime，
+# v3.7.3：C 守护是 zig 交叉编译的静态 musl 二进制，Android 上不存在 /etc/localtime，
 # musl 的 localtime() 会静默退化成 UTC → 「睡眠充电窗口」在本地白天（07:00–14:30 CST）
 # 被误判命中，把充电电流压到 1A。这里用系统 date 的 %z 推成 POSIX TZ 串（如 UTC-8:00）
 # 导出，让 C 守护与 Shell 回退都按本地时区判断时间窗。

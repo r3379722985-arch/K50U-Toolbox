@@ -1,5 +1,16 @@
 # 更新日志
 
+## v3.7.3（2026-11-30）
+
+**二进制版本号单一事实来源（修复 `--version` 与模块版本漂移）**
+
+- 修复（P3）：v3.7.2 的修复只动 Shell，C 二进制未重编，导致模块显示 v3.7.2 但
+  `bin/k50u_chgd --version` 仍打印 `k50u_chgd 3.7.1`（真机实测）
+- `native/k50u_chgd.c` 的 `DAEMON_VERSION` 改为 `#ifndef` 可注入；CI 从 `module.prop` 读取版本号，
+  以 `-DDAEMON_VERSION` 注入宿主/ASan/交叉编译三条构建链，并断言 `--version` 输出与 `module.prop` 一致
+- 无运行时行为变更（除版本字符串）；真机 `--version` 与模块版本现已对齐
+- 版本号同步至 v3.7.3 / versionCode 56
+
 ## v3.7.2（2026-11-30）
 
 **修复「睡眠充电窗口」在本地白天误判命中（musl 静态二进制时区丢失）**

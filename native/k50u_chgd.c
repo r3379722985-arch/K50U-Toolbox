@@ -39,7 +39,10 @@
 #include <time.h>
 #include <unistd.h>
 
-#define DAEMON_VERSION      "3.7.1"
+/* v3.7.3：版本号由 CI 从 module.prop 注入（单一事实来源），避免二进制 --version 与模块版本漂移 */
+#ifndef DAEMON_VERSION
+#define DAEMON_VERSION      "dev"
+#endif
 #define MAX_GAMES           128
 #define MAX_PKG_LEN         128
 #define PI_HIST_LEN         6
