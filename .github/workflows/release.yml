@@ -28,6 +28,13 @@ jobs:
           if grep -rn "advanced_visual_release=3" . --exclude-dir=.git --exclude-dir=.github; then
             echo "❌ REDLINE VIOLATION: advanced_visual_release downgrade detected" && exit 1
           fi
+          if ! grep -q "k50u_export_tz" service.sh; then
+            echo "❌ REDLINE VIOLATION: service.sh must export TZ (musl localtime falls back to UTC)" && exit 1
+          fi
+
+      - name: TZ export regression (musl static binary / sleep window)
+        run: |
+          bash tests/test_tz_export.sh
 
       - name: Build host binary & run automated regression suite (O2 + ASan/UBSan)
         run: |

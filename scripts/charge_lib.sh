@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# K50U (diting / SM8475 / qcom-battery) Charging & Sensor Library v3.7.1
+# K50U (diting / SM8475 / qcom-battery) Charging & Sensor Library v3.7.2
 
 read_num() {
   _rn=""
@@ -18,6 +18,35 @@ read_num() {
 }
 
 _CR=$(printf '\r')
+
+# v3.7.2：C 守护是 zig 交叉编译的静态 musl 二进制，Android 上不存在 /etc/localtime，
+# musl 的 localtime() 会静默退化成 UTC → 「睡眠充电窗口」在本地白天（07:00–14:30 CST）
+# 被误判命中，把充电电流压到 1A。这里用系统 date 的 %z 推成 POSIX TZ 串（如 UTC-8:00）
+# 导出，让 C 守护与 Shell 回退都按本地时区判断时间窗。
+k50u_export_tz() {
+  [ -n "${TZ:-}" ] && return 0
+  _z=$(date +%z 2>/dev/null)
+  case "$_z" in
+    [+-][0-9][0-9][0-9][0-9]) ;;
+    *) unset _z; return 0 ;;
+  esac
+  _sg=$(printf '%s' "$_z" | cut -c1)
+  _hh=$(printf '%s' "$_z" | cut -c2-3); _hh=${_hh#0}
+  _mm=$(printf '%s' "$_z" | cut -c4-5); _mm=${_mm#0}
+  [ -z "$_hh" ] && _hh=0
+  [ -z "$_mm" ] && _mm=0
+  _min=$(( _hh * 60 + _mm ))
+  [ "$_sg" = "-" ] && _min=$(( 0 - _min ))
+  _off=$(( 0 - _min ))          # POSIX 偏移 = UTC - 本地
+  _osg="+"
+  if [ "$_off" -lt 0 ]; then _osg="-"; _off=$(( 0 - _off )); fi
+  _oh=$(( _off / 60 )); _om=$(( _off % 60 ))
+  if [ "$_om" -eq 0 ]; then TZ="UTC${_osg}${_oh}"; else TZ="UTC${_osg}${_oh}:$(printf '%02d' "$_om")"; fi
+  export TZ
+  unset _z _sg _hh _mm _min _off _osg _oh _om
+  return 0
+}
+
 read_str() {
   _rs=""
   [ -r "$1" ] && IFS= read -r _rs < "$1" 2>/dev/null

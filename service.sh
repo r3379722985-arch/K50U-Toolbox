@@ -80,7 +80,11 @@ is_game_foreground() {
   echo 0
 }
 
-# v3.7.1 单 PID 原地 exec 切换至纯 C 事件驱动守护；二进制缺失或不可执行时无缝回退纯 Shell 守护
+# v3.7.2：C 守护是静态 musl 二进制，Android 无 /etc/localtime → localtime() 退化成 UTC，
+# 必须显式导出 TZ，否则「睡眠充电窗口」会在本地白天误判命中（v3.7.1 实测 1A 降流）。
+k50u_export_tz
+
+# v3.7.2 单 PID 原地 exec 切换至纯 C 事件驱动守护；二进制缺失或不可执行时无缝回退纯 Shell 守护
 NATIVE_CHGD="$MODDIR/bin/k50u_chgd"
 if [ -x "$NATIVE_CHGD" ] && "$NATIVE_CHGD" --version >/dev/null 2>&1; then
   trap - EXIT INT TERM HUP
